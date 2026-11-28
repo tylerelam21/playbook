@@ -54,7 +54,7 @@ export default function App() {
               <path d="M15 4.5l4 .5-.5 4" />
             </svg>
           </span>
-          Playbook
+          <span className="brand-name">Playbook</span>
         </div>
         <input className="packet-name" value={workspace.packetName} onChange={(e) => setPacketName(e.target.value)} aria-label="Packet name" />
         <SavedBadge />
@@ -87,8 +87,8 @@ export default function App() {
             </option>
           ))}
         </select>
-        <button className="btn primary" onClick={() => setModal({ type: 'export' })}>
-          {I.download()} Export
+        <button className="btn primary export-btn" onClick={() => setModal({ type: 'export' })} aria-label="Export" title="Export PDF or PowerPoint">
+          {I.download()} <span className="btn-label">Export</span>
         </button>
       </header>
 
