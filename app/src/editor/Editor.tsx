@@ -652,8 +652,13 @@ export function Editor() {
         </div>
       </div>
       )}
-      <CommandBar />
-      <div className="hint">{page > 0 ? 'Notes that don’t fit on the card continue here at the same size. Edit them in the Card panel.' : hint}</div>
+      {/* One bottom row so the command pill and the hint never sit on top of each other. */}
+      <div className="stage-foot">
+        <CommandBar />
+        <div className="hint">
+          <span>{page > 0 ? 'Notes that don’t fit on the card continue here at the same size. Edit them in the Card panel.' : hint}</span>
+        </div>
+      </div>
     </div>
   );
 }
