@@ -62,6 +62,9 @@ export interface State {
   zoom: number;
   modal: Modal;
   sideTab: 'cards' | 'looks';
+  // Narrow screens only: the inspector is a slide-over panel instead of a column.
+  inspectorOpen: boolean;
+  setInspectorOpen: (open: boolean) => void;
   setModal: (m: Modal) => void;
   setSideTab: (t: 'cards' | 'looks') => void;
 
@@ -168,6 +171,8 @@ export const useStore = create<State>((set, get) => {
     zoom: 1,
     modal: null,
     sideTab: 'cards',
+    inspectorOpen: false,
+    setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
     setModal: (modal) => set({ modal }),
     setSideTab: (sideTab) => set({ sideTab }),
 

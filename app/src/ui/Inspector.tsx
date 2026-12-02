@@ -89,6 +89,8 @@ function NumIn({ value, onCommit, step = 0.5 }: { value: number; onCommit: (v: n
 export function Inspector() {
   const card = useStore(activeCard);
   const selection = useStore((s) => s.selection);
+  const open = useStore((s) => s.inspectorOpen);
+  const setOpen = useStore((s) => s.setInspectorOpen);
   const sel = new Set(selection);
   const players = card.players.filter((p) => sel.has(p.id));
   const paths = card.paths.filter((p) => sel.has(p.id));
@@ -101,8 +103,28 @@ export function Inspector() {
   else if (notes.length === 1 && selection.length === 1) body = <NotePanel n={notes[0]} card={card} />;
   else body = <MultiPanel count={selection.length} players={players} />;
 
-  return <aside className="inspector">{body}</aside>;
+  return (
+    <aside
+      id="inspector"
+      className={`inspector${open ? ' open' : ''}`}
+      aria-label="Inspector"
+      onKeyDown={(e) => {
+        // In a text field, Esc already means "cancel this edit", so leave it alone.
+        if (e.key === 'Escape' && open && !(e.target as HTMLElement).matches('input, textarea, select')) {
+          e.stopPropagation();
+          setOpen(false);
+          document.getElementById('inspector-toggle')?.focus();
+        }
+      }}
+    >
+      <button className="mini inspector-close" onClick={() => setOpen(false)} aria-label="Close inspector" title="Close (Esc)">
+        {I.close()}
+      </button>
+      {body}
+    </aside>
+  );
 }
+
 
 const edit = (fn: Parameters<ReturnType<typeof useStore.getState>['commit']>[0], semantic = true) =>
   useStore.getState().commit(fn, { semantic });
