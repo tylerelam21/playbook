@@ -105,6 +105,17 @@ export const I = {
       <path d="M5 12h14" />
     </svg>
   ),
+  panelRight: () => (
+    <svg {...base}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16" />
+    </svg>
+  ),
+  close: () => (
+    <svg {...base}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  ),
   help: () => (
     <svg {...base}>
       <circle cx="12" cy="12" r="9" />

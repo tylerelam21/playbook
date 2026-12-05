@@ -234,6 +234,7 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 
 /* ---- Inspector -------------------------------------------------------- */
 .inspector { grid-area: insp; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+.inspector-close, .inspector-toggle { display: none; }
 .panel { padding: 6px 16px 24px; display: flex; flex-direction: column; gap: 10px; }
 .panel.locked { opacity: 0.55; pointer-events: none; }
 .panel-title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--muted); margin-top: 14px; }
@@ -331,6 +332,26 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
   .topbar .divider { display: none; }
   .export-btn .btn-label { display: none; }
   .export-btn { padding: 8px 10px; }
+}
+/* Below ~1000px (iPad portrait), a third column would leave the card ~290px wide.
+   The inspector becomes a panel that slides over the canvas from the right,
+   opened by a toggle in the toolbar that names what it will edit. */
+@media (max-width: 999px) {
+  .app { grid-template-columns: 220px 1fr; grid-template-areas: 'top top' 'side main'; }
+  .toasts { right: 22px; }
+  .inspector-toggle { display: inline-flex; margin-left: auto; height: 40px; padding: 0 12px; gap: 6px; }
+  .inspector-toggle.on { border-color: var(--accent); color: var(--accent); }
+  .inspector {
+    grid-area: auto; position: fixed; top: 56px; right: 0; bottom: 0; width: min(320px, 100vw); z-index: 30;
+    box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
+    transform: translateX(100%); visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+  .inspector.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
+  .inspector-close { display: grid; position: sticky; top: 8px; margin: 8px 8px -40px auto; z-index: 1; width: 40px; height: 40px; }
+}
+@media (max-width: 999px) and (prefers-reduced-motion: reduce) {
+  .inspector, .inspector.open { transition: none; }
 }
 @media (pointer: coarse) {
   .handle { r: 13; }

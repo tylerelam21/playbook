@@ -1,4 +1,5 @@
-import { PATH_PRESETS, useStore, type Tool } from '../store';
+import { activeCard, PATH_PRESETS, useStore, type Tool } from '../store';
+import type { Card } from '../model/types';
 import { THEMES } from '../render/themes';
 import { I, PresetGlyph } from './Icons';
 
@@ -10,8 +11,21 @@ const TOOLS: { key: Tool; label: string; kbd: string; icon: () => React.ReactNod
   { key: 'note', label: 'Add note', kbd: 'T', icon: I.note },
 ];
 
+// What the inspector is showing, in a word (used to label the toggle on narrow screens).
+function inspectorSubject(selection: string[], card: Card): string {
+  if (!selection.length) return 'Card';
+  if (selection.length > 1) return `${selection.length} selected`;
+  const id = selection[0];
+  if (card.players.some((p) => p.id === id)) return 'Player';
+  if (card.paths.some((p) => p.id === id)) return 'Path';
+  if (card.notes.some((n) => n.id === id)) return 'Note';
+  return 'Card';
+}
+
 export function Toolbar() {
-  const { tool, setTool, preset, setPreset, layers, toggleLayer, zoom, setZoom } = useStore();
+  const { tool, setTool, preset, setPreset, layers, toggleLayer, zoom, setZoom, selection, inspectorOpen, setInspectorOpen } = useStore();
+  const card = useStore(activeCard);
+  const subject = inspectorSubject(selection, card);
   return (
     <div className="toolbar">
       <div className="tool-group">
@@ -80,6 +94,18 @@ export function Toolbar() {
           {I.plus()}
         </button>
       </div>
+
+      {/* Only shown on narrow screens, where the inspector slides over the canvas. */}
+      <button
+        id="inspector-toggle"
+        className={`btn inspector-toggle${inspectorOpen ? ' on' : ''}`}
+        onClick={() => setInspectorOpen(!inspectorOpen)}
+        aria-expanded={inspectorOpen}
+        aria-controls="inspector"
+        title={inspectorOpen ? 'Hide details' : `Edit ${subject.toLowerCase()} details`}
+      >
+        {I.panelRight()} <span>{subject}</span>
+      </button>
     </div>
   );
 }
