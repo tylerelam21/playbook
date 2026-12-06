@@ -49,6 +49,24 @@ export function Sidebar() {
             key={c.id}
             className={`card-item${c.id === activeId ? ' active' : ''}${overIdx === i && dragIdx !== null && dragIdx !== i ? ' drop' : ''}`}
             onClick={() => setActive(c.id)}
+            // Keyboard: Tab to a card, Enter/Space opens it, ↑/↓ moves between cards.
+            tabIndex={0}
+            data-card-idx={i}
+            aria-current={c.id === activeId ? 'true' : undefined}
+            aria-label={`Card ${c.playNo || i + 1}: ${c.play || 'no play call'}, ${STATUS_LABEL[c.status]}`}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActive(c.id);
+              } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                // Stop the canvas from treating this as a nudge.
+                e.preventDefault();
+                e.stopPropagation();
+                const to = i + (e.key === 'ArrowDown' ? 1 : -1);
+                document.querySelector<HTMLElement>(`[data-card-idx="${to}"]`)?.focus();
+              }
+            }}
             draggable
             onDragStart={() => setDragIdx(i)}
             onDragOver={(e) => {
@@ -87,10 +105,10 @@ export function Sidebar() {
               </div>
             </div>
             <div className="card-actions" onClick={(e) => e.stopPropagation()}>
-              <button className="mini" title="Duplicate card" onClick={() => duplicateCard(c.id)}>
+              <button className="mini" title="Duplicate card" aria-label={`Duplicate card ${c.playNo || i + 1}`} onClick={() => duplicateCard(c.id)}>
                 {I.copy()}
               </button>
-              <button className="mini danger" title="Delete card" onClick={() => deleteCard(c.id)}>
+              <button className="mini danger" title="Delete card" aria-label={`Delete card ${c.playNo || i + 1}`} onClick={() => deleteCard(c.id)}>
                 {I.trash()}
               </button>
             </div>
