@@ -65,6 +65,9 @@ export interface State {
   // Narrow screens only: the inspector is a slide-over panel instead of a column.
   inspectorOpen: boolean;
   setInspectorOpen: (open: boolean) => void;
+  // Phones only: the Cards list is a slide-over panel from the left.
+  cardsOpen: boolean;
+  setCardsOpen: (open: boolean) => void;
   setModal: (m: Modal) => void;
   setSideTab: (t: 'cards' | 'looks') => void;
 
@@ -172,7 +175,10 @@ export const useStore = create<State>((set, get) => {
     modal: null,
     sideTab: 'cards',
     inspectorOpen: false,
-    setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+    // The two slide-over panels would cover each other on a phone, so opening one closes the other.
+    setInspectorOpen: (inspectorOpen) => set(inspectorOpen ? { inspectorOpen, cardsOpen: false } : { inspectorOpen }),
+    cardsOpen: false,
+    setCardsOpen: (cardsOpen) => set(cardsOpen ? { cardsOpen, inspectorOpen: false } : { cardsOpen }),
     setModal: (modal) => set({ modal }),
     setSideTab: (sideTab) => set({ sideTab }),
 

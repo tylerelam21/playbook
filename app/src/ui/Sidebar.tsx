@@ -10,14 +10,33 @@ import { packetQuestions, sideState } from '../model/looks';
 export const STATUS_LABEL: Record<CardStatus, string> = { draft: 'Draft', review: 'Needs review', ready: 'Ready' };
 
 export function Sidebar() {
-  const { cards, looks, activeId, setActive, addCard, duplicateCard, deleteCard, moveCard, workspace, sideTab, setSideTab, setModal } = useStore();
+  const { cards, looks, activeId, setActive, addCard, duplicateCard, deleteCard, moveCard, workspace, sideTab, setSideTab, setModal, cardsOpen, setCardsOpen } = useStore();
   const toResolve = packetQuestions(cards, looks).length;
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const ready = cards.filter((c) => c.status === 'ready').length;
+  // On phones the list is a slide-over: picking a card closes it so the card is in view.
+  const open = (id: string) => {
+    setActive(id);
+    setCardsOpen(false);
+  };
+  const closeDrawer = () => {
+    setCardsOpen(false);
+    document.getElementById('cards-toggle')?.focus();
+  };
 
   return (
-    <aside className="sidebar">
+    <aside
+      id="sidebar"
+      className={`sidebar${cardsOpen ? ' open' : ''}`}
+      aria-label="Cards"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && cardsOpen && !(e.target as HTMLElement).matches('input, textarea, select')) {
+          e.stopPropagation();
+          closeDrawer();
+        }
+      }}
+    >
       <div className="side-tabs">
         <button className={sideTab === 'cards' ? 'on' : ''} onClick={() => setSideTab('cards')}>
           Cards <span className="count">{cards.length}</span>
@@ -48,7 +67,7 @@ export function Sidebar() {
           <div
             key={c.id}
             className={`card-item${c.id === activeId ? ' active' : ''}${overIdx === i && dragIdx !== null && dragIdx !== i ? ' drop' : ''}`}
-            onClick={() => setActive(c.id)}
+            onClick={() => open(c.id)}
             // Keyboard: Tab to a card, Enter/Space opens it, ↑/↓ moves between cards.
             tabIndex={0}
             data-card-idx={i}
@@ -58,7 +77,7 @@ export function Sidebar() {
               if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setActive(c.id);
+                open(c.id);
               } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 // Stop the canvas from treating this as a nudge.
                 e.preventDefault();
@@ -117,7 +136,13 @@ export function Sidebar() {
       </div>
 
       <div className="side-foot">
-        <button className="btn primary" onClick={() => addCard(activeId)}>
+        <button
+          className="btn primary"
+          onClick={() => {
+            addCard(activeId);
+            setCardsOpen(false);
+          }}
+        >
           {I.plus()} New card
         </button>
         <button className="btn" onClick={() => setModal({ type: 'import' })}>

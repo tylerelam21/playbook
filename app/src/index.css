@@ -246,7 +246,7 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 
 /* ---- Inspector -------------------------------------------------------- */
 .inspector { grid-area: insp; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
-.inspector-close, .inspector-toggle { display: none; }
+.inspector-close, .inspector-toggle, .cards-toggle, .drawer-scrim { display: none; }
 .panel { padding: 6px 16px 24px; display: flex; flex-direction: column; gap: 10px; }
 .panel.locked { opacity: 0.55; pointer-events: none; }
 .panel-title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--muted); margin-top: 14px; }
@@ -364,6 +364,36 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 }
 @media (max-width: 999px) and (prefers-reduced-motion: reduce) {
   .inspector, .inspector.open { transition: none; }
+}
+/* ---- Phone ------------------------------------------------------------ */
+/* A 220px Cards column would leave the card ~170px wide and push Export off screen.
+   The card gets the full width; the Cards list slides in from the left (the usual
+   place for a list drawer), and picking a card or tapping outside closes it. */
+@media (max-width: 640px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'main'; }
+  .topbar { padding: 0 10px; gap: 6px; }
+  /* Room for the controls that change the printout; the packet name was already cut to a few letters. */
+  .brand, .themes, .packet-name { display: none; }
+  .saved { font-size: 0; gap: 0; }
+  .ruleset { padding: 7px 6px; }
+  .topbar .mini { width: 36px; height: 40px; }
+  .export-btn { height: 40px; }
+  .cards-toggle { display: inline-flex; height: 40px; padding: 0 10px; gap: 5px; }
+  .cards-toggle .count { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .cards-toggle.on { border-color: var(--accent); color: var(--accent); }
+  .sidebar {
+    grid-area: auto; position: fixed; top: 56px; left: 0; bottom: 0; width: min(300px, 86vw); z-index: 30;
+    box-shadow: 18px 0 40px rgba(0, 0, 0, 0.45);
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+  .sidebar.open { transform: none; visibility: visible; transition: transform 0.22s ease; }
+  .drawer-scrim { display: block; position: fixed; inset: 56px 0 0 0; z-index: 29; background: rgba(0, 0, 0, 0.45); }
+  .thumb { width: 84px; }
+  .editor { padding: 12px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .sidebar, .sidebar.open { transition: none; }
 }
 @media (pointer: coarse) {
   .handle { r: 13; }

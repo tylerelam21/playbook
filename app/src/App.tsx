@@ -40,12 +40,24 @@ function Toasts() {
 }
 
 export default function App() {
-  const { workspace, setTheme, setRuleset, setPacketName, undo, redo, past, future, modal, setModal } = useStore();
+  const { workspace, setTheme, setRuleset, setPacketName, undo, redo, past, future, modal, setModal, cards, cardsOpen, setCardsOpen } = useStore();
   const close = () => setModal(null);
 
   return (
     <div className="app">
       <header className="topbar">
+        {/* Phones only: the Cards list slides in from the left instead of taking a column. */}
+        <button
+          id="cards-toggle"
+          className={`btn cards-toggle${cardsOpen ? ' on' : ''}`}
+          onClick={() => setCardsOpen(!cardsOpen)}
+          aria-expanded={cardsOpen}
+          aria-controls="sidebar"
+          aria-label={`Cards (${cards.length})`}
+          title={cardsOpen ? 'Hide cards' : 'Show cards'}
+        >
+          {I.panelLeft()} <span className="count">{cards.length}</span>
+        </button>
         <div className="brand">
           <span className="logo">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -93,6 +105,7 @@ export default function App() {
       </header>
 
       <Sidebar />
+      {cardsOpen && <div className="drawer-scrim" onClick={() => setCardsOpen(false)} aria-hidden="true" />}
       <main className="main">
         <Toolbar />
         <Editor />
