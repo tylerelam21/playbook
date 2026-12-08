@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from '../store';
 import type { Unit } from '../model/types';
 import { allWeeks } from '../model/season';
@@ -107,7 +107,22 @@ export function TopBar({ route }: { route: string }) {
     };
   }, []);
 
-  if (route === 'welcome')
+  // The menu hangs off the sticky bar, so it can't scroll with the page. Tell the
+  // CSS how tall the bar is (it wraps to two or three rows on phones) so the menu
+  // can stop at the bottom of the screen and scroll inside itself.
+  const barRef = useRef<HTMLElement>(null);
+  const welcome = route === 'welcome';
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const measure = () => bar.style.setProperty('--top-h', `${bar.offsetHeight}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [welcome]);
+
+  if (welcome)
     return (
       <header className="top">
         <div className="wrap">
@@ -120,7 +135,7 @@ export function TopBar({ route }: { route: string }) {
 
   const m = menu && MENUS[menu];
   return (
-    <header className="top" id="top">
+    <header className="top" id="top" ref={barRef}>
       <div className="wrap">
         <a className="mark" href="#schedule" aria-label="GA Draw home">
           <span className="g">GA</span>Draw

@@ -47,7 +47,7 @@ input[type=text],textarea,select{font-size:16px;padding:10px 12px;border:1px sol
 .me{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
 .me a{color:var(--muted);font-weight:400;text-decoration:none}.me b{color:var(--ink)}
 .av{width:36px;height:36px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;font-size:13px;font-weight:700}
-.mega{position:absolute;left:0;right:0;top:100%;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 24px 40px -24px rgba(0,0,0,.3)}
+.mega{position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - var(--top-h,68px));max-height:calc(100dvh - var(--top-h,68px));overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 24px 40px -24px rgba(0,0,0,.3)}
 .mega .wrap{display:flex;flex-wrap:wrap;gap:24px;padding-top:26px;padding-bottom:30px}
 .mega .intro{flex:1 1 220px}.mega .intro .serif{font-size:38px;line-height:1}
 .mega .items{flex:3 1 560px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
