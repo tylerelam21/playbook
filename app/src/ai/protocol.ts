@@ -32,16 +32,24 @@ export const InterpretRequest = z.object({
   cards: z.array(LiteCard).max(120),
   looks: z.array(z.object({ name: z.string(), side: z.enum(['O', 'D']), aliases: z.array(z.string()) })).max(200),
   history: z.array(z.object({ said: z.string().max(600), reply: z.string().max(600) })).max(4),
+  // The staff's own names (positions, playbook, identification), one per line.
+  glossary: z.array(z.string().max(240)).max(400).default([]),
 });
 export type InterpretRequest = z.infer<typeof InterpretRequest>;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export function buildRequest(text: string, cards: Card[], activeId: string, looks: Look[], ws: Workspace, history: InterpretRequest['history']): InterpretRequest {
+export function buildRequest(text: string, cards: Card[], activeId: string, looks: Look[], ws: Workspace, history: InterpretRequest['history'], glossary: string[] = []): InterpretRequest {
+  // Only the active card's day: that's what "all the cards" means to the coach,
+  // and it keeps the request small however many weeks are saved.
+  const active = cards.find((c) => c.id === activeId);
+  const same = active ? cards.filter((c) => c.weekId === active.weekId && c.day === active.day && (c.side ?? 'offense') === (active.side ?? 'offense')) : cards;
+  const scope = [...(active && !same.includes(active) ? [active] : []), ...same].slice(0, 120);
   return {
     text,
     activeCardId: activeId,
-    cards: cards.map((c) => {
+    glossary: glossary.slice(0, 400).map((g) => g.slice(0, 240)),
+    cards: scope.map((c) => {
       const lim = fieldLimits(c.hash, ws.ruleset);
       return {
         id: c.id,
@@ -104,7 +112,7 @@ export const RESULT_JSON_SCHEMA: Record<string, unknown> = schema;
 
 export const SYSTEM_PROMPT = `You turn a football coach's spoken or typed instruction into precise edits on practice cards (scout cards that show a defensive look against an offensive formation, and install cards with assignments).
 
-You receive the coach's words, the cards (with exact player ids and positions), the team's saved look names, and the last few exchanges. You return JSON matching the schema: a short "summary" of what you will change (one line per change, coach language, e.g. "Corners to 7 yd, outside leverage"), the "changes" per card as operations, and "question" only when you cannot act.
+You receive the coach's words, the cards (with exact player ids and positions), the staff's own terms (<staff_terms>: what this staff calls its positions, formations, fronts, coverages, pressures and calls; when a word matches one, use that meaning over the generic football meaning), the team's saved look names, and the last few exchanges. You return JSON matching the schema: a short "summary" of what you will change (one line per change, coach language, e.g. "Corners to 7 yd, outside leverage"), the "changes" per card as operations, and "question" only when you cannot act.
 
 Coordinates (yards, relative to the ball, exactly as printed on the card):
 - x: left (negative) / right (positive) of the ball AS PRINTED. Cards are drawn from behind the defense, so "left" and "right" mean the defense's left and right. Stay inside each card's xMin..xMax (the sidelines).
@@ -151,7 +159,9 @@ export function renderUserMessage(req: InterpretRequest): string {
   const others = req.cards.filter((c) => c.id !== req.activeCardId);
   const looks = req.looks.length ? req.looks.map((l) => `${l.side === 'D' ? 'defense' : 'formation'} "${l.name}"${l.aliases.length ? ` (also: ${l.aliases.join(', ')})` : ''}`).join('; ') : 'none saved';
   const history = req.history.length ? req.history.map((h) => `Coach: ${h.said}\nYou: ${h.reply}`).join('\n') : '';
+  const glossary = (req.glossary ?? []).length ? `<staff_terms>\n${req.glossary.join('\n')}\n</staff_terms>` : '';
   return [
+    glossary,
     `<saved_looks>${looks}</saved_looks>`,
     `<active_card>\n${active ? cardText(active, true) : '(none)'}\n</active_card>`,
     others.length ? `<other_cards>\n${others.map((c) => cardText(c, false)).join('\n')}\n</other_cards>` : '',

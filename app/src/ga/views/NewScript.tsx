@@ -2,9 +2,10 @@ import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import type { Card, Hash } from '../../model/types';
 import { UNIT_NAME, allWeeks, dayLabel, periodsFor } from '../../model/season';
-import { OFFENSE_LOOKS, blankCard, id } from '../../model/samples';
+import { blankCard, id } from '../../model/samples';
 import { applyVersionTo, latest, matchLook } from '../../model/looks';
 import { fitSplits, placePackage } from '../../model/team';
+import { buildSpecial, formationKey, formationPlayers } from '../../model/special';
 import { normHash } from '../../ui/Dialogs';
 import { cardsFor, setPendingFix } from '../data';
 import { go } from '../Shell';
@@ -100,7 +101,7 @@ export function NewScript() {
         ...blankCard(r.num || String(++next)),
         period: r.per || (pp ? String(pp.per) : ''),
         play: r.play,
-        defense: r.def || '?',
+        defense: r.def || (nav.unit === 'special' ? '' : '?'),
         hash,
         weekId: nav.week,
         side: nav.unit,
@@ -111,13 +112,24 @@ export function NewScript() {
         source: `From the script: ${[r.per && `P${r.per}`, r.num && `#${r.num}`, r.play, r.def, r.hash].filter(Boolean).join(' · ')}`,
       };
       // Offense: a saved formation if the call names one, else a generic 2x2.
-      const o = matchLook(card, 'O', looks);
-      if (o) applyVersionTo(card, o.look, latest(o.look));
-      else card.players = [...card.players, ...OFFENSE_LOOKS[0].build().filter((p) => p.shape !== 'lineman' && p.shape !== 'center')];
-      // Defense: a saved look by name, else our base package from Defensive Identification.
-      const d = matchLook(card, 'D', looks);
-      if (d) applyVersionTo(card, d.look, latest(d.look));
-      else card.checks = [...(card.checks ?? []), ...placePackage(card, roster, 'base', workspace.ruleset, resolved).checks];
+      if (nav.unit === 'special') {
+        // Special teams: the call names the unit (punt, field goal, kickoff).
+        if (!buildSpecial(card, `${r.play} ${r.def}`)) card.checks = [...(card.checks ?? []), 'Couldn’t tell which unit this is (punt, field goal or kickoff). Draw it or say it in the fix bar.'];
+      } else {
+        // Offense: a saved formation if the call names one, else a formation
+        // from the words (or our playbook's meaning for them), else a generic 2x2.
+        const o = matchLook(card, 'O', looks);
+        if (o) applyVersionTo(card, o.look, latest(o.look));
+        else {
+          const key = formationKey(r.play, st.books);
+          card.players = [...card.players, ...formationPlayers(key).filter((p) => p.shape !== 'lineman' && p.shape !== 'center')];
+          if (!key && r.play) card.checks = [...(card.checks ?? []), `Didn’t recognize the formation in “${r.play}”, so it’s drawn as a 2x2. Fix it on the card, or add the name to Our Playbook.`];
+        }
+        // Defense: a saved look by name, else our base package from Defensive Identification.
+        const d = matchLook(card, 'D', looks);
+        if (d) applyVersionTo(card, d.look, latest(d.look));
+        else card.checks = [...(card.checks ?? []), ...placePackage(card, roster, 'base', workspace.ruleset, resolved).checks];
+      }
       fitSplits(card, workspace.ruleset);
       if (!card.play) card.checks = [...(card.checks ?? []), 'No play call in the script.'];
       return { ...card, id: id() };

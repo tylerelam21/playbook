@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
 import type { Card, Day, Ink, Look, PathPurpose, Side, ThemeId, Unit, Workspace, Ruleset, PlayPath } from './model/types';
 import { defaultRoster, type Position } from './model/team';
+import { defaultBooks, defaultScouting, defaultTemplates, type BookId, type ScoutNote, type TermGroup, type UnitTemplates } from './model/playbook';
 import { defaultPractice, defaultSeason, overrideKey, type Period, type SeasonGroup, type UnitDefaults } from './model/season';
-import { seedCards } from './model/seed';
+import { seedCards, seedOther } from './model/seed';
 import { applyVersionTo, latest, versionFromCard } from './model/looks';
 import { blankCard, id } from './model/samples';
 
@@ -92,6 +93,15 @@ export interface State {
   removeLearned: (id: string) => void;
   setSeason: (season: SeasonGroup[]) => void;
   setPeriods: (week: string, unit: Unit, day: Day, periods: Period[] | null) => void;
+  setPractice: (unit: Unit, patch: Partial<UnitDefaults>) => void;
+  templates: Record<Unit, UnitTemplates>;
+  setTemplate: (unit: Unit, patch: Partial<UnitTemplates>) => void;
+  books: Record<BookId, TermGroup[]>;
+  setBook: (book: BookId, groups: TermGroup[]) => void;
+  scouting: Record<string, ScoutNote[]>;
+  setScouting: (key: string, notes: ScoutNote[]) => void;
+  // Copy cards into a week / unit / day (from the Library). Returns the new ids.
+  copyCardsTo: (ids: string[], to: { week: string; unit: Unit; day: Day }) => string[];
   cards: Card[];
   looks: Look[];
   activeId: string;
@@ -157,12 +167,12 @@ export interface State {
 }
 
 const STORAGE_KEY = 'gadraw.v1';
-const PERSIST = ['workspace', 'cards', 'looks', 'activeId', 'team', 'roster', 'resolved', 'learned', 'season', 'currentWeek', 'practice', 'overrides', 'nav'] as const;
+const PERSIST = ['workspace', 'cards', 'looks', 'activeId', 'team', 'roster', 'resolved', 'learned', 'season', 'currentWeek', 'practice', 'overrides', 'nav', 'templates', 'books', 'scouting'] as const;
 type Persisted = Pick<State, (typeof PERSIST)[number]>;
 
 function fresh(): Persisted {
   const roster = defaultRoster();
-  const cards = seedCards(roster);
+  const cards = [...seedCards(roster), ...seedOther(roster)];
   return {
     workspace: { packetName: 'Week 9 vs Falcons', ruleset: 'college', orientation: 'defense-view', theme: 'print' },
     cards,
@@ -180,6 +190,9 @@ function fresh(): Persisted {
     practice: defaultPractice(),
     overrides: {},
     nav: { week: 'w9', unit: 'offense', day: 'Wed', kind: 'scout', folder: null },
+    templates: defaultTemplates(),
+    books: defaultBooks(),
+    scouting: defaultScouting(),
   };
 }
 
@@ -531,6 +544,17 @@ export const useStore = create<State>((set, get) => {
         else delete overrides[k];
         return { overrides };
       }),
+
+    setPractice: (unit, patch) => set((st) => ({ practice: { ...st.practice, [unit]: { ...st.practice[unit], ...patch } } })),
+    setTemplate: (unit, patch) => set((st) => ({ templates: { ...st.templates, [unit]: { ...st.templates[unit], ...patch } } })),
+    setBook: (book, groups) => set((st) => ({ books: { ...st.books, [book]: groups } })),
+    setScouting: (key, notes) => set((st) => ({ scouting: { ...st.scouting, [key]: notes } })),
+    copyCardsTo: (ids, to) => {
+      const src = get().cards.filter((c) => ids.includes(c.id));
+      const made = src.map((c) => ({ ...structuredClone(c), id: id(), weekId: to.week, side: to.unit, day: to.day, status: 'draft' as const, updatedAt: Date.now() }));
+      set((st) => ({ cards: [...st.cards, ...made], past: [...st.past, snap()].slice(-HISTORY_LIMIT), future: [] }));
+      return made.map((c) => c.id);
+    },
 
     toast: (text, tone = 'info') => {
       const t = { id: id(), text, tone };

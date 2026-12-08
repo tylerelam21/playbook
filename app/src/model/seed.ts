@@ -1,6 +1,7 @@
 import type { Card, Hash, PlayPath } from './types';
 import { OFFENSE_LOOKS, blankCard, id } from './samples';
 import { defaultRoster, fitSplits, placePackage, type Position } from './team';
+import { buildSpecial, formationKey, formationPlayers } from './special';
 
 // The sample packet from the GA Draw prototype: Week 9 vs Falcons, Wednesday
 // offense scout cards, periods 2-3. Clearly sample data; a new staff can
@@ -89,4 +90,47 @@ export function seedCards(roster: Position[] = defaultRoster()): Card[] {
     }
     return card;
   });
+}
+
+// Sample cards for the other units and an earlier week, so the Schedule,
+// Library and Templates have something to show. Also sample data.
+export function seedOther(roster: Position[] = defaultRoster()): Card[] {
+  const out: Card[] = [];
+  const base = (over: Partial<Card>, i: number): Card => ({ ...blankCard(over.playNo ?? ''), updatedAt: Date.now() - 100 - i, ...over });
+
+  // Defense scout cards: the Falcons' offense against our defense.
+  const D: [number, string, string, string, Hash][] = [
+    [2, '1', 'Trips Rt 11 Inside Zone', 'Over · Cov 3', 'M'],
+    [2, '2', 'Deuce 11 Mesh', 'Over · Cov 1', 'R'],
+    [3, '3', 'Trips Lt 11 Sail', 'Under · Cov 4', 'L'],
+    [3, '4', 'Pistol 21 Power', 'Bear · Cov 1', 'LM'],
+  ];
+  D.forEach(([per, num, play, def, spot], i) => {
+    const card = base({ playNo: num, period: String(per), play, defense: def, hash: spot, weekId: 'w9', side: 'defense', day: 'Wed', source: 'Sample: from the Falcons scout report.', checks: [] }, i);
+    card.players = formationPlayers(formationKey(play));
+    placePackage(card, roster, 'base', 'college', {});
+    fitSplits(card, 'college');
+    out.push(card);
+  });
+
+  // Special teams: what each unit will see.
+  const S: [string, string, string][] = [
+    ['1', 'Spread punt', 'Punt return · 6 man rush'],
+    ['2', 'Field goal', 'FG block · overload left'],
+  ];
+  S.forEach(([num, play, def], i) => {
+    const card = base({ playNo: num, period: num, play, defense: def, hash: 'M', weekId: 'w9', side: 'special', day: 'Wed', checks: [] }, i + 10);
+    buildSpecial(card, play);
+    out.push(card);
+  });
+
+  // Last week's offense cards, for the Library.
+  PLAYS.filter((p) => [1, 3, 7, 9].includes(p.num)).forEach((sp, i) => {
+    const card = base({ playNo: String(i + 1), period: String(sp.per), play: sp.play, defense: sp.def.replace(/^\?\s*·\s*/, 'Over · '), hash: sp.spot, weekId: 'w8', side: 'offense', day: i % 2 ? 'Thu' : 'Tue', status: 'ready', checks: [] }, i + 20);
+    card.players = (OFFENSE_LOOKS.find((l) => l.key === FORMATION[sp.play.split(' ')[0]]) ?? OFFENSE_LOOKS[0]).build();
+    placePackage(card, roster, 'base', 'college', {});
+    fitSplits(card, 'college');
+    out.push(card);
+  });
+  return out;
 }

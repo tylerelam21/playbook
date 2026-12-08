@@ -3,6 +3,7 @@ import { produce, type Draft } from 'immer';
 import { activeCard, useStore } from '../store';
 import { applyOps, describeOp, parseCommand, scopeCards, type Action } from '../model/commands';
 import { applyVersionTo, latest } from '../model/looks';
+import { glossary } from '../model/playbook';
 import { DEFENSE_LOOKS, OFFENSE_LOOKS, blankCard } from '../model/samples';
 import { clampToField } from '../model/field';
 import type { Card, Side } from '../model/types';
@@ -241,7 +242,8 @@ export function CommandBar() {
       return;
     }
     const st = useStore.getState();
-    const body = buildRequest(input, st.cards, st.activeId, st.looks, st.workspace, history.current.slice(-4));
+    const terms = [...st.roster.map((r) => `${r.ours} (card letter ${r.letter}) is our name for the ${r.generic}. ${r.note}`.trim()), ...glossary(st.books)];
+    const body = buildRequest(input, st.cards, st.activeId, st.looks, st.workspace, history.current.slice(-4), terms);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setThinking(true);
