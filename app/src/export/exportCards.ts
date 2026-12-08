@@ -6,12 +6,16 @@ import { THEMES, type Theme } from '../render/themes';
 import { CARD_H, CARD_W, TEACHING_PANEL, layoutFor, makeFrame, type Rect } from '../model/field';
 import { COLS, COL_GAP, CONT_BOX, PAD, colWidth, layoutTeaching, type TeachingPage } from '../render/teachingLayout';
 import { buildPath, teeBar } from '../render/pathGeom';
-import boldUrl from '@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf?url';
-import semiUrl from '@expo-google-fonts/barlow-condensed/600SemiBold/BarlowCondensed_600SemiBold.ttf?url';
+import boldUrl from '@expo-google-fonts/barlow/700Bold/Barlow_700Bold.ttf?url';
+import semiUrl from '@expo-google-fonts/barlow/600SemiBold/Barlow_600SemiBold.ttf?url';
 
 export interface ExportOptions {
   theme: 'print' | 'mono';
   includeDrafts: boolean;
+  perPage?: 1 | 2; // PDF: two cards stacked on a portrait page
+  draftMark?: boolean; // stamp DRAFT on cards that aren't Ready (default on)
+  fileName?: string;
+  open?: boolean; // open the PDF (to print) instead of saving it
 }
 
 export function exportPlan(cards: Card[], includeDrafts: boolean) {
@@ -56,43 +60,56 @@ async function fontB64(url: string) {
 
 export async function exportPdf(cards: Card[], ws: Workspace, opts: ExportOptions) {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
-  doc.addFileToVFS('BarlowCondensed-SemiBold.ttf', await fontB64(semiUrl));
-  doc.addFont('BarlowCondensed-SemiBold.ttf', 'Barlow Condensed', 'normal');
-  doc.addFileToVFS('BarlowCondensed-Bold.ttf', await fontB64(boldUrl));
-  doc.addFont('BarlowCondensed-Bold.ttf', 'Barlow Condensed', 'bold');
+  const two = opts.perPage === 2;
+  const doc = new jsPDF({ orientation: two ? 'portrait' : 'landscape', unit: 'pt', format: 'letter' });
+  // Cards use Barlow; svg2pdf matches by family name and bold/normal.
+  doc.addFileToVFS('Barlow-SemiBold.ttf', await fontB64(semiUrl));
+  doc.addFont('Barlow-SemiBold.ttf', 'Barlow', 'normal');
+  doc.addFileToVFS('Barlow-Bold.ttf', await fontB64(boldUrl));
+  doc.addFont('Barlow-Bold.ttf', 'Barlow', 'bold');
 
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-99999px;top:0;width:1100px;height:850px;';
   document.body.appendChild(host);
   try {
     const theme = THEMES[opts.theme];
-    let first = true;
+    let slot = 0; // pages placed so far
+    const mark = opts.draftMark ?? true;
     for (const c of cards) {
       // Install cards print continuation pages instead of shrinking notes.
       const pages = layoutTeaching(c).totalPages;
       for (let page = 0; page < pages; page++) {
-        if (!first) doc.addPage('letter', 'landscape');
-        first = false;
+        const half = two ? slot % 2 : 0;
+        if (slot > 0 && half === 0) doc.addPage('letter', two ? 'portrait' : 'landscape');
+        slot++;
         host.innerHTML = renderToStaticMarkup(
           createElement(CardSvg, {
             card: c,
             theme,
             ruleset: ws.ruleset,
             page,
-            watermark: isDraft(c) ? 'DRAFT' : undefined,
+            watermark: mark && isDraft(c) ? 'DRAFT' : undefined,
             footer: footerFor(c, ws),
           }),
         );
         const svg = host.querySelector('svg')!;
-        await svg2pdf(svg, doc, { x: 0, y: 0, width: 792, height: 612 });
+        // Two-up: each card 500 x 386 pt (same 11 x 8.5 shape), stacked on a portrait page.
+        if (two) await svg2pdf(svg, doc, { x: 56, y: half ? 399 : 7, width: 500, height: 386.4 });
+        else await svg2pdf(svg, doc, { x: 0, y: 0, width: 792, height: 612 });
       }
     }
   } finally {
     host.remove();
   }
-  doc.setProperties({ title: ws.packetName, creator: 'Playbook' });
-  await saveFile(doc.output('blob'), `${fileBase(ws)}.pdf`);
+  doc.setProperties({ title: ws.packetName, creator: 'GA Draw' });
+  const blob = doc.output('blob');
+  if (opts.open) {
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
+  }
+  await saveFile(blob, `${opts.fileName ?? fileBase(ws)}.pdf`);
 }
 
 // ---- PowerPoint (native, editable shapes) ----------------------------------
@@ -102,7 +119,8 @@ const hex = (c: string) => {
   const h = c.replace('#', '');
   return h.length === 3 ? h.split('').map((x) => x + x).join('') : h;
 };
-const PPT_FONT = 'Arial Narrow';
+// Arial is on every machine; Barlow (the card font) usually isn't installed for PowerPoint.
+const PPT_FONT = 'Arial';
 
 export async function exportPptx(cards: Card[], ws: Workspace, opts: ExportOptions) {
   const { default: PptxGenJS } = await import('pptxgenjs');
@@ -111,15 +129,15 @@ export async function exportPptx(cards: Card[], ws: Workspace, opts: ExportOptio
   pptx.layout = 'CARD';
   pptx.title = ws.packetName;
   const theme = THEMES[opts.theme];
-  for (const c of cards) addSlide(pptx, c, ws, theme);
+  for (const c of cards) addSlide(pptx, c, ws, theme, opts.draftMark ?? true);
   const blob = (await pptx.write({ outputType: 'blob' })) as Blob;
-  await saveFile(blob, `${fileBase(ws)}.pptx`);
+  await saveFile(blob, `${opts.fileName ?? fileBase(ws)}.pptx`);
 }
 
 type Pptx = InstanceType<typeof import('pptxgenjs').default>;
 type Slide = ReturnType<Pptx['addSlide']>;
 
-function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme) {
+function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme, mark: boolean) {
   const s: Slide = pptx.addSlide();
   s.background = { color: hex(theme.paper) };
   const layout = layoutFor(c);
@@ -246,7 +264,7 @@ function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme) {
     });
   }
 
-  if (isDraft(c)) {
+  if (mark && isDraft(c)) {
     s.addText('DRAFT', { x: IN(CARD_W - 340), y: IN(FIELD.y + 14), w: IN(280), h: IN(44), align: 'right', fontFace: PPT_FONT, fontSize: 24, bold: true, color: 'D93A4A', transparency: 45, charSpacing: 4 });
   }
   s.addText(footerFor(c, ws), { x: IN(CARD_W - 540), y: IN(CARD_H - 30), w: IN(500), h: IN(20), align: 'right', fontFace: PPT_FONT, fontSize: 7, color: '888888', margin: 0 });

@@ -108,9 +108,9 @@ export function applyAiOps(card: Draft<Card>, ops: AiOp[], ctx: AiContext): stri
         break;
       }
       case 'hash': {
-        const v = clip(op.value, 1).toUpperCase();
-        if (v === 'L' || v === 'M' || v === 'R') card.hash = v;
-        else problems.push(`Skipped a hash change on ${where}: “${op.value}” isn’t L, M or R`);
+        const v = clip(op.value, 2).toUpperCase();
+        if (v === 'L' || v === 'LM' || v === 'M' || v === 'RM' || v === 'R') card.hash = v;
+        else problems.push(`Skipped a hash change on ${where}: “${op.value}” isn’t L, LM, M, RM or R`);
         break;
       }
       case 'look': {

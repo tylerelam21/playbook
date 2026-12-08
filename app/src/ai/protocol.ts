@@ -17,7 +17,7 @@ export const LiteCard = z.object({
   period: z.string(),
   play: z.string(),
   defense: z.string(),
-  hash: z.enum(['L', 'M', 'R']),
+  hash: z.enum(['L', 'LM', 'M', 'RM', 'R']),
   mode: z.enum(['scout', 'install']),
   xMin: z.number(),
   xMax: z.number(),
@@ -122,7 +122,7 @@ Operations (unused fields null):
 - add: playerId = a new temporary id like "new1" (later ops may use it), side, label, shape (letter for defenders, circle for skill players), x, y.
 - remove: playerId. label: playerId, label.
 - field: field (play | defense | period | playNo), value. Keep the coach's words, uppercase.
-- hash: value L, M or R (the offense's hash; L prints on the right).
+- hash: value L, LM, M, RM or R (the offense's left hash, left middle, middle, right middle, right hash; left prints on the right).
 - look: lookName = exactly one of the saved look names, to replace that side with the saved drawing.
 - assignment: playerId, text (install cards; switches the card to install). cue: text (a coaching point). read: playerId, n (read order, 0 clears). note: text, x, y (a short label on the field), playerId optional to anchor it. mode: value scout | install.
 

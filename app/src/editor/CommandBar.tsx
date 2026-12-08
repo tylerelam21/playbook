@@ -8,6 +8,7 @@ import { clampToField } from '../model/field';
 import type { Card, Side } from '../model/types';
 import { buildRequest, type InterpretResult } from '../ai/protocol';
 import { applyAiOps } from '../ai/applyAi';
+import { takePendingFix } from '../ga/data';
 
 // Say or type a change.
 //  - Hold M (or the mic button) to talk; release to stop. A quick tap keeps
@@ -185,8 +186,8 @@ function aiPlan(text: string, result: InterpretResult): Plan {
 // ---- Component -------------------------------------------------------------------
 
 export function CommandBar() {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  // A description typed on the Add cards screen arrives here ready to preview.
+  const [text, setText] = useState(() => takePendingFix());
   const [interim, setInterim] = useState('');
   const [listening, setListening] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -201,23 +202,6 @@ export function CommandBar() {
   const card = useStore(activeCard);
   const setGhost = useStore((s) => s.setGhost);
   const speech = getSpeechCtor();
-  const setCmdHeight = useStore((s) => s.setCmdHeight);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  // Tell the canvas how much room the panel needs so the card stays visible.
-  useEffect(() => {
-    const el = panelRef.current;
-    if (!el) {
-      setCmdHeight(0);
-      return;
-    }
-    const ro = new ResizeObserver(() => setCmdHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      setCmdHeight(0);
-    };
-  }, [open, setCmdHeight]);
 
   const showPlan = (p: Plan | null) => {
     setPlan(p);
@@ -303,11 +287,9 @@ export function CommandBar() {
     if (recRef.current) return;
     if (!speech) {
       useStore.getState().toast('Speech isn’t available in this browser. Type the change, or use Chrome, Edge or Safari.', 'warn');
-      setOpen(true);
       setTimeout(() => inputRef.current?.focus(), 0);
       return;
     }
-    setOpen(true);
     cancel();
     setText('');
     const rec = new speech();
@@ -377,7 +359,6 @@ export function CommandBar() {
         cancel();
       } else if (e.key === '/') {
         e.preventDefault();
-        setOpen(true);
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     };
@@ -401,24 +382,10 @@ export function CommandBar() {
     setGhost(null);
   }, [cardId, setGhost]);
 
-  if (!open)
-    return (
-      <button
-        className="cmd-pill"
-        onClick={() => {
-          setOpen(true);
-          setTimeout(() => inputRef.current?.focus(), 0);
-        }}
-        title="Say or type a change (hold M to talk, / to type)"
-      >
-        <MicIcon /> Say or type a change <kbd>hold M</kbd>
-      </button>
-    );
-
   const canApply = !!plan && plan.lines.length > 0 && !plan.question;
 
   return (
-    <div className="cmd" ref={panelRef} onPointerDown={(e) => e.stopPropagation()}>
+    <div className="fixwrap" onPointerDown={(e) => e.stopPropagation()}>
       {thinking && (
         <div className="cmd-preview thinking">
           <span className="dots">
@@ -508,9 +475,19 @@ export function CommandBar() {
           </p>
         </div>
       )}
-      <div className={`cmd-bar${listening ? ' listening' : ''}`}>
+      <form
+        className={`fixbar${listening ? ' listening' : ''}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (plan && plan.text === text.trim() && canApply) apply();
+          else void submit();
+        }}
+      >
         <button
-          className={`cmd-mic${listening ? ' on' : ''}`}
+          type="button"
+          className={`mic${listening ? ' on' : ''}`}
+          style={{ color: 'var(--ongreen)' }}
+          aria-label="Hold to talk"
           onPointerDown={(e) => {
             e.preventDefault();
             press();
@@ -518,51 +495,40 @@ export function CommandBar() {
           onPointerUp={release}
           title={speech ? 'Hold to talk (or hold M). Tap to keep listening.' : 'Speech isn’t available in this browser'}
         >
-          <MicIcon />
+          <MicIcon size={26} />
         </button>
+        <label htmlFor="fix" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+          Describe a fix
+        </label>
         <input
+          id="fix"
           ref={inputRef}
           value={listening ? `${text}${interim ? (text ? ' ' : '') + interim : ''}` : text}
-          placeholder={listening ? 'Listening… release to stop' : 'Hold M and talk, or type: “corners press, bail at the snap”'}
+          placeholder={listening ? 'Listening… release to stop' : 'Type a fix: “Will to a 30, play Cover 1”'}
           onChange={(e) => {
             setText(e.target.value);
             if (plan) showPlan(null);
           }}
           onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key === 'Enter') {
-              if (plan && plan.text === text.trim() && canApply) apply();
-              else void submit();
-            }
-            if (e.key === 'Escape') {
-              if (plan || thinking) cancel();
-              else setOpen(false);
-            }
+            if (e.key === 'Escape' && (plan || thinking)) cancel();
           }}
           readOnly={listening}
         />
-        <button className="mini" onClick={() => setHelp(!help)} title="Examples">
-          ?
+        <button type="button" className="link" onClick={() => setHelp(!help)} style={{ padding: '0 6px' }}>
+          Examples
         </button>
-        <button
-          className="mini"
-          onClick={() => {
-            stopListening();
-            cancel();
-            setOpen(false);
-          }}
-          title="Close (Esc)"
-        >
-          ✕
+        <button className="btn2" type="submit" disabled={!text.trim() && !plan}>
+          {plan && canApply ? 'Apply' : 'Go'}
         </button>
-      </div>
+      </form>
     </div>
   );
 }
 
-function MicIcon() {
+function MicIcon({ size = 17 }: { size?: number }) {
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0014 0M12 18v3" />
     </svg>

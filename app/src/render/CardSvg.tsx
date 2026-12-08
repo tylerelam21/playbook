@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import type { Card, Note, PlayPath, Player, Ruleset, Side } from '../model/types';
-import { CARD_H, CARD_W, TEACHING_PANEL, layoutFor, makeFrame, type Frame, type Rect } from '../model/field';
+import { CARD_H, CARD_W, CUE_STRIP, TEACHING_PANEL, layoutFor, makeFrame, type Frame, type Rect } from '../model/field';
 import { BULLET_GUTTER, COL_GAP, CONT_BOX, HEAD_SIZE, LABEL_GUTTER, LINE_H, PAD, TEXT_SIZE, colWidth, layoutTeaching, type TeachingPage } from './teachingLayout';
 import { arrowHead, buildPath, teeBar } from './pathGeom';
 import type { Theme } from './themes';
 
-export const FONT = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
+export const FONT = 'Barlow, Arial, sans-serif';
 
 export interface CardSvgProps {
   card: Card;
@@ -22,28 +22,27 @@ export interface CardSvgProps {
   svgRef?: React.Ref<SVGSVGElement>;
 }
 
-// lw = label width in Barlow Condensed Bold 19px, for a drawn underline
-// (PDF output doesn't support text-decoration).
+// Header cells, as on the GA Draw card: boxed, hash in a black cell.
 const HEADER = [
-  { key: 'playNo', label: 'PLAY #', lw: 49.9, x: 50, w: 110, align: 'start' },
-  { key: 'period', label: 'PERIOD', lw: 48.5, x: 175, w: 120, align: 'start' },
-  { key: 'play', label: 'PLAY', lw: 34.4, x: 315, w: 430, align: 'start' },
-  { key: 'defense', label: 'DEFENSE', lw: 60.1, x: 765, w: 230, align: 'start' },
-  { key: 'hash', label: 'HASH', lw: 35.4, x: 1050, w: 60, align: 'end' },
+  { key: 'playNo', label: 'PLAY #', x: 29, w: 115 },
+  { key: 'period', label: 'PERIOD', x: 144, w: 115 },
+  { key: 'play', label: 'PLAY', x: 259, w: 284 },
+  { key: 'defense', label: 'DEFENSE', x: 543, w: 413 },
+  { key: 'hash', label: 'HASH', x: 956, w: 115 },
 ] as const;
 
 const NOTE_SIZE = { sm: 17, md: 22, lg: 30 };
 
-// Barlow Condensed averages about 0.47em per character at weight 600.
+// Barlow Bold averages about 0.55em per character.
 const fitSize = (text: string, width: number, max: number, min = 14) =>
-  Math.max(min, Math.min(max, width / Math.max(1, text.length * 0.47)));
+  Math.max(min, Math.min(max, width / Math.max(1, text.length * 0.55)));
 
 export function symbolRadius(p: Player) {
   switch (p.shape) {
     case 'lineman':
-      return 20;
+      return 16;
     case 'center':
-      return 18;
+      return 15;
     case 'letter':
       return 17;
     default:
@@ -51,7 +50,7 @@ export function symbolRadius(p: Player) {
   }
 }
 
-function PlayerMark({ p, f, theme, selected, interactive }: { p: Player; f: Frame; theme: Theme; selected: boolean; interactive: boolean }) {
+function PlayerMark({ p, f, theme, selected, interactive, badge }: { p: Player; f: Frame; theme: Theme; selected: boolean; interactive: boolean; badge: string }) {
   const cx = f.toX(p.x);
   const cy = f.toY(p.y);
   const color = p.ink ? theme.ink[p.ink] : p.side === 'O' ? theme.offense : theme.defense;
@@ -59,10 +58,10 @@ function PlayerMark({ p, f, theme, selected, interactive }: { p: Player; f: Fram
   let body: React.ReactNode;
   switch (p.shape) {
     case 'lineman':
-      body = <ellipse cx={cx} cy={cy} rx={19} ry={14.5} fill={color} />;
+      body = <circle cx={cx} cy={cy} r={14} fill={theme.paper} stroke={color} strokeWidth={2.4} />;
       break;
     case 'center':
-      body = <rect x={cx - 18} y={cy - 14.5} width={36} height={29} fill={color} />;
+      body = <rect x={cx - 13} y={cy - 13} width={26} height={26} fill={theme.paper} stroke={color} strokeWidth={2.4} />;
       break;
     case 'square':
       body = <rect x={cx - 12} y={cy - 12} width={24} height={24} fill={theme.paper} stroke={color} strokeWidth={3.2} />;
@@ -79,14 +78,14 @@ function PlayerMark({ p, f, theme, selected, interactive }: { p: Player; f: Fram
       );
       break;
     case 'circle':
-      body = <circle cx={cx} cy={cy} r={label.length > 0 && label.length <= 2 ? 14 : 11} fill={theme.paper} stroke={color} strokeWidth={3.2} />;
+      body = <circle cx={cx} cy={cy} r={14} fill={theme.paper} stroke={color} strokeWidth={2.4} />;
       break;
     case 'letter':
       body = null;
   }
   const isLetter = p.shape === 'letter';
   const insideLabel = p.shape === 'circle' && label.length > 0 && label.length <= 2;
-  const fontSize = isLetter ? 36 : insideLabel ? (label.length > 1 ? 13 : 16) : 17;
+  const fontSize = isLetter ? 30 : insideLabel ? (label.length > 1 ? 12 : 14) : 16;
   const labelEl = label ? (
     isLetter || insideLabel ? (
       <text
@@ -118,8 +117,8 @@ function PlayerMark({ p, f, theme, selected, interactive }: { p: Player; f: Fram
       {labelEl}
       {p.read ? (
         <g>
-          <circle cx={cx + 21} cy={cy - 20} r={10.5} fill={theme.paper} stroke={theme.ink.ink} strokeWidth={2} />
-          <text x={cx + 21} y={cy - 20 + 5} textAnchor="middle" fontFamily={FONT} fontWeight="bold" fontSize={14} fill={theme.ink.ink}>
+          <circle cx={cx + 20} cy={cy - 19} r={10.5} fill={badge} />
+          <text x={cx + 20} y={cy - 19 + 5} textAnchor="middle" fontFamily={FONT} fontWeight="bold" fontSize={13.5} fill="#fff">
             {p.read}
           </text>
         </g>
@@ -226,13 +225,23 @@ function Field({ f, theme }: { f: Frame; theme: Theme }) {
     const y = f.toY(yd);
     for (const side of [-1, 1] as const) {
       const cx = f.hashX(side);
-      ticks.push(<line key={`${yd}${side}`} x1={cx - 15} x2={cx + 15} y1={y} y2={y} stroke={theme.hash} strokeWidth={2.4} />);
+      ticks.push(<line key={`${yd}${side}`} x1={cx - 9} x2={cx + 9} y1={y} y2={y} stroke={theme.hash} strokeWidth={2.6} />);
     }
   }
+  const los = f.toY(0);
   return (
     <g>
-      <rect x={F.x} y={F.y} width={F.w} height={F.h} fill="none" stroke={theme.frame} strokeWidth={4} />
+      <rect x={F.x} y={F.y} width={F.w} height={F.h} fill="none" stroke={theme.frame} strokeWidth={2.4} />
       {ticks}
+      {/* The offense's left hash prints on the right (the card is drawn from behind the defense). */}
+      <text x={f.hashX(1)} y={F.y + 22} textAnchor="middle" fontFamily={FONT} fontWeight="bold" fontSize={12.5} letterSpacing={0.6} fill={theme.headerMuted}>
+        L HASH
+      </text>
+      <text x={f.hashX(-1)} y={F.y + 22} textAnchor="middle" fontFamily={FONT} fontWeight="bold" fontSize={12.5} letterSpacing={0.6} fill={theme.headerMuted}>
+        R HASH
+      </text>
+      <line x1={F.x + 2} x2={F.x + F.w - 2} y1={los} y2={los} stroke={theme.los} strokeWidth={1.5} strokeDasharray="6 6" />
+      <ellipse cx={f.toX(0)} cy={los + 2} rx={8} ry={5} fill={theme.ball} />
     </g>
   );
 }
@@ -240,29 +249,54 @@ function Field({ f, theme }: { f: Frame; theme: Theme }) {
 function Header({ card, theme }: { card: Card; theme: Theme }) {
   return (
     <g>
-      {HEADER.map((h) => {
+      {HEADER.map((h, i) => {
+        const last = i === HEADER.length - 1;
         const value = String(card[h.key] ?? '');
-        const size = fitSize(value, h.w, 30);
-        const anchor = h.align === 'end' ? 'end' : 'start';
+        const size = fitSize(value, h.w - 20, 31, 15);
+        const fg = last ? '#fff' : theme.header;
         return (
           <g key={h.key}>
-            <text x={h.x} y={70} textAnchor={anchor} fontFamily={FONT} fontWeight="bold" fontSize={19} fill={theme.headerMuted}>
+            <rect x={h.x} y={28} width={h.w} height={88} fill={last ? '#111' : theme.paper} stroke={theme.frame} strokeWidth={2} />
+            <text x={h.x + 11} y={51} fontFamily={FONT} fontWeight="bold" fontSize={12.5} letterSpacing={1} fill={fg}>
               {h.label}
             </text>
-            <line
-              x1={anchor === 'end' ? h.x - h.lw : h.x}
-              x2={anchor === 'end' ? h.x : h.x + h.lw}
-              y1={73.5}
-              y2={73.5}
-              stroke={theme.headerMuted}
-              strokeWidth={1.6}
-            />
-            <text x={h.x} y={118} textAnchor={anchor} fontFamily={FONT} fontWeight="normal" fontSize={size} fill={theme.header}>
+            <text x={h.x + 11} y={100} fontFamily={FONT} fontWeight="bold" fontSize={size} fill={fg}>
               {value}
             </text>
           </g>
         );
       })}
+    </g>
+  );
+}
+
+// Coaching points under the field on scout cards (up to four, two columns).
+function CueStrip({ card, theme }: { card: Card; theme: Theme }) {
+  const cues = (card.teaching?.cues ?? '')
+    .split('\n')
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (!cues.length) return null;
+  const shown = cues.slice(0, 4);
+  const colW = CUE_STRIP.w / 2;
+  return (
+    <g>
+      {shown.map((c, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const max = colW - 16;
+        const size = fitSize(c, max, 19, 13);
+        return (
+          <text key={i} x={CUE_STRIP.x + col * colW} y={CUE_STRIP.y + 22 + row * 32} fontFamily={FONT} fontWeight={600} fontSize={size} fill={theme.header}>
+            {c}
+          </text>
+        );
+      })}
+      {cues.length > 4 && (
+        <text x={CUE_STRIP.x + CUE_STRIP.w} y={CUE_STRIP.y + CUE_STRIP.h - 2} textAnchor="end" fontFamily={FONT} fontSize={12} fill={theme.headerMuted}>
+          +{cues.length - 4} more on the install sheet
+        </text>
+      )}
     </g>
   );
 }
@@ -389,7 +423,6 @@ function CardSvgImpl({ card, theme, ruleset, interactive = false, selection = []
       <rect x={0} y={0} width={CARD_W} height={CARD_H} fill={theme.paper} data-kind={interactive ? 'paper' : undefined} />
       {!bare && <Header card={card} theme={theme} />}
       <Field f={f} theme={theme} />
-      {interactive && <line x1={F.x} x2={F.x + F.w} y1={f.toY(0)} y2={f.toY(0)} className="los" />}
       {visiblePaths.map((p) => (
         <PathMark
           key={p.id}
@@ -402,11 +435,12 @@ function CardSvgImpl({ card, theme, ruleset, interactive = false, selection = []
         />
       ))}
       {visiblePlayers.map((p) => (
-        <PlayerMark key={p.id} p={p} f={f} theme={theme} selected={sel.has(p.id)} interactive={interactive} />
+        <PlayerMark key={p.id} p={p} f={f} theme={theme} selected={sel.has(p.id)} interactive={interactive} badge={theme.ink[card.paths.find((pa) => pa.ownerId === p.id)?.ink ?? 'ink']} />
       ))}
       {card.notes.map((n) => (
         <NoteMark key={n.id} n={n} f={f} theme={theme} selected={sel.has(n.id)} interactive={interactive} />
       ))}
+      {!bare && card.mode !== 'install' && <CueStrip card={card} theme={theme} />}
       {teaching && (
         <TeachingBox
           box={TEACHING_PANEL}

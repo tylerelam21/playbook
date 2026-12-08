@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { activeCard, PATH_PRESETS, useStore } from '../store';
 import { DEFENSE_LOOKS, OFFENSE_LOOKS } from '../model/samples';
-import { clampToField, fieldLimits, describeSpot } from '../model/field';
+import { clampToField, describeSpot } from '../model/field';
 import type { Card, CardMode, CardStatus, EndCap, Hash, Ink, LineStyle, Note, PathPurpose, PlayPath, Player, PlayerShape } from '../model/types';
+import { HASHES } from '../model/types';
+import { changeHash } from '../ga/actions';
 import { assignmentLabel, layoutTeaching } from '../render/teachingLayout';
 import { id as newId } from '../model/samples';
 import { INK_ORDER, THEMES } from '../render/themes';
 import { I } from './Icons';
 import { SIDE_NAME, latest, sideState } from '../model/looks';
-import { STATUS_LABEL } from './Sidebar';
+const STATUS_LABEL: Record<CardStatus, string> = { draft: 'Draft', review: 'Needs review', ready: 'Ready' };
 
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: React.ReactNode; title?: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="seg">
       {options.map((o) => (
-        <button key={o.v} className={value === o.v ? 'on' : ''} onClick={() => onChange(o.v)} title={o.title}>
+        <button key={o.v} type="button" className={value === o.v ? 'on' : ''} aria-pressed={value === o.v} onClick={() => onChange(o.v)} title={o.title}>
           {o.label}
         </button>
       ))}
@@ -104,7 +106,7 @@ export function Inspector() {
   else body = <MultiPanel count={selection.length} players={players} />;
 
   return (
-    <aside
+    <div
       id="inspector"
       className={`inspector${open ? ' open' : ''}`}
       aria-label="Inspector"
@@ -117,11 +119,11 @@ export function Inspector() {
         }
       }}
     >
-      <button className="mini inspector-close" onClick={() => setOpen(false)} aria-label="Close inspector" title="Close (Esc)">
+      <button className="icon-btn inspector-close" onClick={() => setOpen(false)} aria-label="Close inspector" title="Close (Esc)">
         {I.close()}
       </button>
       {body}
-    </aside>
+    </div>
   );
 }
 
@@ -140,14 +142,7 @@ function CardPanel({ card }: { card: Card }) {
       c[k] = v;
     });
 
-  const setHash = (h: Hash) => {
-    edit((_, c) => {
-      c.hash = h;
-    });
-    const lim = fieldLimits(h, workspace.ruleset);
-    const off = card.players.filter((p) => p.x < lim.min || p.x > lim.max).length;
-    if (off) toast(`On the ${h === 'M' ? 'middle' : h === 'L' ? 'left' : 'right'} hash, ${off} player${off > 1 ? 's land' : ' lands'} off the field. Adjust their split.`, 'warn');
-  };
+  const setHash = (h: Hash) => changeHash(h);
 
   const setStatus = (s: CardStatus) => {
     edit((_, c) => {
@@ -184,7 +179,7 @@ function CardPanel({ card }: { card: Card }) {
   };
 
   return (
-    <div className="panel">
+    <div className="insp">
       <div className="panel-title">Card</div>
       <div className="grid2">
         <Field label="Play #">
@@ -204,11 +199,7 @@ function CardPanel({ card }: { card: Card }) {
         <Seg<Hash>
           value={card.hash}
           onChange={setHash}
-          options={[
-            { v: 'L', label: 'Left' },
-            { v: 'M', label: 'Middle' },
-            { v: 'R', label: 'Right' },
-          ]}
+          options={HASHES.map((h) => ({ v: h, label: h, title: { L: 'Left hash', LM: 'Left middle', M: 'Middle', RM: 'Right middle', R: 'Right hash' }[h] }))}
         />
       </Field>
 
@@ -252,7 +243,7 @@ function CardPanel({ card }: { card: Card }) {
       <LookSlot card={card} side="O" onSample={(k) => applyLook('O', k)} />
 
       <div className="panel-title">Actions</div>
-      <div className="stack">
+      <div className="vstack">
         <button className="btn" onClick={() => duplicateCard(card.id)}>
           {I.copy()} Duplicate card
         </button>
@@ -313,7 +304,7 @@ function PlayerPanel({ p, card }: { p: Player; card: Card }) {
   const owned = card.paths.filter((pa) => pa.ownerId === p.id).length;
 
   return (
-    <div className={`panel${locked ? ' locked' : ''}`}>
+    <div className={`insp${locked ? ' locked' : ''}`}>
       <div className="panel-title">
         {p.side === 'O' ? 'Offensive player' : 'Defender'}
         {locked && <span className="tag">Locked</span>}
@@ -384,7 +375,7 @@ function PathPanel({ path, card }: { path: PlayPath; card: Card }) {
       if (x) fn(x);
     });
   return (
-    <div className="panel">
+    <div className="insp">
       <div className="panel-title">Path {owner ? <span className="tag">{owner.label || (owner.side === 'O' ? 'Offense' : 'Defender')}</span> : <span className="tag">Free line</span>}</div>
       <Field label="What it shows">
         <select value={path.purpose} onChange={(e) => update((x) => (x.purpose = e.target.value as PathPurpose))}>
@@ -445,7 +436,7 @@ function NotePanel({ n, card }: { n: Note; card: Card }) {
       if (x) fn(x);
     });
   return (
-    <div className="panel">
+    <div className="insp">
       <div className="panel-title">Note</div>
       <Field label="Text">
         <TextIn area value={n.text} onCommit={(v) => update((x) => (x.text = v))} />
@@ -503,7 +494,7 @@ function MultiPanel({ count, players }: { count: number; players: Player[] }) {
       for (const n of c.notes) if (sel.has(n.id)) n.ink = ink;
     });
   return (
-    <div className="panel">
+    <div className="insp">
       <div className="panel-title">{count} selected</div>
       <p className="muted small">Drag any of them to move together, or nudge with arrow keys.</p>
       <Field label="Color">
@@ -556,8 +547,8 @@ function LookSlot({ card, side, onSample }: { card: Card; side: 'O' | 'D'; onSam
         <>
           <span className="slot-name">{st.look.name}</span>
           <span className="tag">v{st.v}</span>
-          {st.edited && <span className="chip warn">edited on this card</span>}
-          {!st.edited && st.outdated && <span className="chip">v{latest(st.look).v} available</span>}
+          {st.edited && <span className="badge2 warn">edited on this card</span>}
+          {!st.edited && st.outdated && <span className="badge2">v{latest(st.look).v} available</span>}
         </>
       );
       actions = st.edited ? (
@@ -600,7 +591,7 @@ function LookSlot({ card, side, onSample }: { card: Card; side: 'O' | 'D'; onSam
     case 'unknown':
       status = (
         <>
-          <span className="chip warn">not saved</span> <span className="slot-name">{st.call}</span>
+          <span className="badge2 warn">not saved</span> <span className="slot-name">{st.call}</span>
         </>
       );
       break;
@@ -698,7 +689,7 @@ function TeachingSection({ card }: { card: Card }) {
                     </option>
                   ))}
                 </select>
-                <button className="mini" title="Remove" onClick={() => editT((tt) => tt.assignments.splice(i, 1))}>
+                <button className="icon-btn" title="Remove" onClick={() => editT((tt) => tt.assignments.splice(i, 1))}>
                   {I.trash()}
                 </button>
               </div>
