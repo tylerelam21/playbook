@@ -17,6 +17,7 @@ export interface CardSvgProps {
   watermark?: string;
   footer?: string;
   bare?: boolean; // field only, no header (look thumbnails)
+  big?: boolean; // Big print template: larger player letters
   page?: number; // install cards: 0 = the card, 1+ = continuation pages
   className?: string;
   svgRef?: React.Ref<SVGSVGElement>;
@@ -50,7 +51,7 @@ export function symbolRadius(p: Player) {
   }
 }
 
-function PlayerMark({ p, f, theme, selected, interactive, badge }: { p: Player; f: Frame; theme: Theme; selected: boolean; interactive: boolean; badge: string }) {
+function PlayerMark({ p, f, theme, selected, interactive, badge, big }: { p: Player; f: Frame; theme: Theme; selected: boolean; interactive: boolean; badge: string; big?: boolean }) {
   const cx = f.toX(p.x);
   const cy = f.toY(p.y);
   const color = p.ink ? theme.ink[p.ink] : p.side === 'O' ? theme.offense : theme.defense;
@@ -85,7 +86,7 @@ function PlayerMark({ p, f, theme, selected, interactive, badge }: { p: Player; 
   }
   const isLetter = p.shape === 'letter';
   const insideLabel = p.shape === 'circle' && label.length > 0 && label.length <= 2;
-  const fontSize = isLetter ? 30 : insideLabel ? (label.length > 1 ? 12 : 14) : 16;
+  const fontSize = (isLetter ? 30 : insideLabel ? (label.length > 1 ? 12 : 14) : 16) * (big ? (isLetter ? 1.5 : 1.25) : 1);
   const labelEl = label ? (
     isLetter || insideLabel ? (
       <text
@@ -372,7 +373,7 @@ function ContinuationPage({ card, theme, page, index, total }: { card: Card; the
   );
 }
 
-function CardSvgImpl({ card, theme, ruleset, interactive = false, selection = [], hidden = {}, watermark, footer, bare, page = 0, className, svgRef }: CardSvgProps) {
+function CardSvgImpl({ card, theme, ruleset, interactive = false, selection = [], hidden = {}, watermark, footer, bare, big, page = 0, className, svgRef }: CardSvgProps) {
   const layout = layoutFor(card);
   const f = makeFrame(card.hash, ruleset, layout);
   const F = layout.field;
@@ -435,7 +436,7 @@ function CardSvgImpl({ card, theme, ruleset, interactive = false, selection = []
         />
       ))}
       {visiblePlayers.map((p) => (
-        <PlayerMark key={p.id} p={p} f={f} theme={theme} selected={sel.has(p.id)} interactive={interactive} badge={theme.ink[card.paths.find((pa) => pa.ownerId === p.id)?.ink ?? 'ink']} />
+        <PlayerMark key={p.id} p={p} f={f} theme={theme} selected={sel.has(p.id)} interactive={interactive} big={big} badge={theme.ink[card.paths.find((pa) => pa.ownerId === p.id)?.ink ?? 'ink']} />
       ))}
       {card.notes.map((n) => (
         <NoteMark key={n.id} n={n} f={f} theme={theme} selected={sel.has(n.id)} interactive={interactive} />

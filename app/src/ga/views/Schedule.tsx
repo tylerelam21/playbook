@@ -3,6 +3,7 @@ import { useStore } from '../../store';
 import { CardSvg } from '../../render/CardSvg';
 import { THEMES } from '../../render/themes';
 import type { Card, Day, Unit } from '../../model/types';
+import { scoutKey, type ScoutNote } from '../../model/playbook';
 import { DAYS, UNIT_NAME, allWeeks, dayLabel, dayShort, isCamp, overrideKey, periodsFor, type Period, type SeasonGroup } from '../../model/season';
 import { cardsFor, questionsFor } from '../data';
 import { go } from '../Shell';
@@ -25,7 +26,7 @@ export function Thumb({ card, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-function PeriodEditor({ list, onChange }: { list: Period[]; onChange: (l: Period[]) => void }) {
+export function PeriodEditor({ list, onChange }: { list: Period[]; onChange: (l: Period[]) => void }) {
   const set = (i: number, patch: Partial<Period>) => onChange(list.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   const move = (i: number, d: number) => {
     const l = [...list];
@@ -137,6 +138,61 @@ function SeasonList({ season, current, week, onPick }: { season: SeasonGroup[]; 
         Edit schedule
       </button>
     </nav>
+  );
+}
+
+// What the coach knows about the opponent, for this unit. Typed for now.
+function ScoutBand({ weekId, unit, opp }: { weekId: string; unit: Unit; opp: string }) {
+  const { scouting, setScouting, toast } = useStore();
+  const [edit, setEdit] = useState(false);
+  const key = scoutKey(weekId, unit);
+  const notes = scouting[key] ?? [];
+  const sees = unit === 'defense' ? 'offense' : unit === 'special' ? 'kicking game' : 'defense';
+  const set = (i: number, patch: Partial<ScoutNote>) => setScouting(key, notes.map((n, k) => (k === i ? { ...n, ...patch } : n)));
+  return (
+    <div className="later-band" style={{ marginTop: 18 }}>
+      <div style={{ flex: '1 1 220px' }}>
+        <div className="label">Scouting</div>
+        <div className="serif" style={{ fontSize: 28, lineHeight: 1.05, marginTop: 6 }}>
+          How the {opp.replace(/^vs /, '')} play {sees}
+        </div>
+      </div>
+      <div style={{ flex: '2 1 380px' }}>
+        {edit ? (
+          <>
+            {notes.map((n, i) => (
+              <div key={i} style={{ display: 'flex', gap: 8, padding: '6px 0', flexWrap: 'wrap' }}>
+                <input type="text" aria-label="Topic" value={n.k} onChange={(e) => set(i, { k: e.target.value })} style={{ flex: '0 1 130px', width: 'auto', minHeight: 38, padding: '6px 10px' }} />
+                <input type="text" aria-label={`${n.k || 'Note'}`} value={n.v} onChange={(e) => set(i, { v: e.target.value })} style={{ flex: '1 1 220px', width: 'auto', minHeight: 38, padding: '6px 10px' }} />
+                <button className="btn2" style={{ borderColor: '#fff', color: '#fff' }} aria-label={`Remove ${n.k}`} onClick={() => setScouting(key, notes.filter((_, k) => k !== i))}>
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button className="link" style={{ color: '#fff' }} onClick={() => setScouting(key, [...notes, { k: '', v: '' }])}>
+              + Add a line
+            </button>
+          </>
+        ) : notes.length ? (
+          notes.map((n, i) => (
+            <div key={i} style={{ display: 'flex', gap: 16, padding: '9px 0', borderTop: '1px solid #3A4049', color: '#D5DBE1' }}>
+              <b style={{ flex: '0 0 90px', color: '#fff' }}>{n.k}</b>
+              <span>{n.v}</span>
+            </div>
+          ))
+        ) : (
+          <p style={{ margin: 0, color: '#D5DBE1' }}>Nothing yet. Add what you know about how they line up; it helps when you describe plays.</p>
+        )}
+      </div>
+      <div style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', paddingTop: 14, borderTop: '1px solid #3A4049' }}>
+        <button className="btn2" style={{ borderColor: '#fff', color: '#fff' }} onClick={() => setEdit(!edit)}>
+          {edit ? 'Done' : notes.length ? 'Edit notes' : 'Add notes'}
+        </button>
+        <button className="link" style={{ color: '#B8C0C9' }} onClick={() => toast('Reading an uploaded scout report is coming in a later update. Type the key points here for now.')}>
+          Upload scout report (coming soon)
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -354,6 +410,7 @@ export function Schedule() {
             {dl} · {UNIT_NAME[nav.unit]} {KIND[nav.kind].label}
           </h3>
           {body}
+          {!isCamp(wk.id) && nav.folder === null && !editWeek && <ScoutBand weekId={wk.id} unit={nav.unit} opp={wk.opp} />}
         </section>
       </div>
     </>

@@ -142,7 +142,7 @@ export function Review() {
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : card.side === 'special' ? null : (
               <select aria-label="Place a defense package" value="" onChange={(e) => e.target.value && usePackage(e.target.value as PackageId)} style={{ width: 'auto', minHeight: 40 }}>
                 <option value="">Place defense from our names…</option>
                 {PACKAGES.map((p) => (

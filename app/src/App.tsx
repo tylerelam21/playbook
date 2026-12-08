@@ -9,6 +9,10 @@ import { Print } from './ga/views/Print';
 import { DefId } from './ga/views/DefId';
 import { NewScript } from './ga/views/NewScript';
 import { Help, Later, Welcome } from './ga/views/Misc';
+import { Defaults } from './ga/views/Defaults';
+import { Templates } from './ga/views/Templates';
+import { Library } from './ga/views/Library';
+import { Playbook } from './ga/views/Playbook';
 import { ApplyLookDialog, SaveLookDialog } from './ui/LookDialogs';
 
 // Menu shortcuts that open the Schedule filtered to a unit and kind.
@@ -62,8 +66,17 @@ export default function App() {
     case 'help':
       body = <Help />;
       break;
-    default:
-      body = view.startsWith('later/') ? <Later route={view} /> : <Schedule />;
+    case 'off-id':
+      body = <Playbook book="off-id" />;
+      break;
+    default: {
+      // Unit pages: offense-library, defense-templates, special-defaults, …
+      const m = view.match(/^(offense|defense|special)-(defaults|templates|library|playbook)$/);
+      if (m) {
+        const u = m[1] as Unit;
+        body = m[2] === 'defaults' ? <Defaults key={u} unit={u} /> : m[2] === 'templates' ? <Templates key={u} unit={u} /> : m[2] === 'library' ? <Library key={u} unit={u} /> : <Playbook key={u} book={u} />;
+      } else body = view.startsWith('later/') ? <Later route={view} /> : <Schedule />;
+    }
   }
 
   return (

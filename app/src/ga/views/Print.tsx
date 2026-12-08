@@ -5,21 +5,24 @@ import { THEMES } from '../../render/themes';
 import { dayLabel, UNIT_NAME } from '../../model/season';
 import { exportPdf, exportPptx } from '../../export/exportCards';
 import { questionsFor, useDayCards } from '../data';
+import { printLayout, templateName } from '../../model/playbook';
 
 type Fmt = 'pptx' | 'pdf' | 'vsdx';
 
 export function Print() {
   const day = useDayCards();
-  const { nav, workspace, toast } = useStore();
+  const { nav, workspace, toast, templates } = useStore();
+  const tpl = templates[nav.unit];
+  const lay = printLayout(tpl, nav.kind);
   const [fmt, setFmt] = useState<Fmt>('pptx');
   const [ink, setInk] = useState<'color' | 'bw'>(workspace.theme === 'mono' ? 'bw' : 'color');
-  const [per, setPer] = useState<1 | 2>(1);
+  const [per, setPer] = useState<1 | 2>(lay.perPage);
   const [busy, setBusy] = useState(false);
   const qs = questionsFor(day);
   const dl = dayLabel(nav.week, nav.day);
   const periods = [...new Set(day.map((c) => c.period).filter(Boolean))].sort((a, b) => parseFloat(a) - parseFloat(b));
   const file = `${dl}-${UNIT_NAME[nav.unit]}-${nav.kind === 'install' ? 'install' : 'scout-cards'}`.toLowerCase().replace(/\s+/g, '-');
-  const opts = { theme: ink === 'bw' ? ('mono' as const) : ('print' as const), includeDrafts: true, draftMark: false, perPage: per, fileName: file };
+  const opts = { theme: ink === 'bw' ? ('mono' as const) : ('print' as const), includeDrafts: true, draftMark: false, perPage: per, fileName: file, big: lay.big, deck: lay.deck && per === 1 };
 
   const run = async (open = false) => {
     if (!day.length) return;
@@ -66,7 +69,8 @@ export function Print() {
               <h2>File</h2>
             </legend>
             <p className="label" style={{ margin: '10px 0 0' }}>
-              Template: <b style={{ color: 'var(--ink)' }}>GA Draw standard</b>
+              Template: <b style={{ color: 'var(--ink)' }}>{templateName(tpl, nav.kind)}</b>{' '}
+              <a href={`#${nav.unit}-templates`}>Change</a>
             </p>
             {(
               [
@@ -132,7 +136,7 @@ export function Print() {
             {day.map((c) => (
               <div key={c.id}>
                 <div className="thumbcard">
-                  <CardSvg card={c} theme={THEMES[ink === 'bw' ? 'mono' : 'print']} ruleset={workspace.ruleset} />
+                  <CardSvg card={c} theme={THEMES[ink === 'bw' ? 'mono' : 'print']} ruleset={workspace.ruleset} big={lay.big} />
                 </div>
                 <div style={{ fontSize: 14, marginTop: 6 }}>
                   <b>{c.playNo || '—'}</b> <span className="label">· P{c.period || '–'} ·</span> {c.play}

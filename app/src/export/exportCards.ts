@@ -16,6 +16,21 @@ export interface ExportOptions {
   draftMark?: boolean; // stamp DRAFT on cards that aren't Ready (default on)
   fileName?: string;
   open?: boolean; // open the PDF (to print) instead of saving it
+  big?: boolean; // Big print template: larger player letters
+  deck?: boolean; // Slide deck template: 16:9 pages, card left, coaching points right
+}
+
+// Slide deck pages keep the card at full size and add a column on the right,
+// which makes the page 16:9 (15.11 x 8.5 in).
+const DECK_W = Math.round((CARD_H * 16) / 9); // card units (1/100 in)
+const DECK_PAD = 30;
+
+// What the side column of a slide says.
+export function deckLines(c: Card): { title: string; sub: string; items: { label?: string; text: string }[] } {
+  const items: { label?: string; text: string }[] = [];
+  for (const a of c.teaching?.assignments ?? []) if (a.text.trim()) items.push({ label: a.label || undefined, text: a.text.trim() });
+  for (const line of (c.teaching?.cues ?? '').split('\n')) if (line.trim()) items.push({ text: line.trim() });
+  return { title: [c.playNo && `Play ${c.playNo}`, c.play].filter(Boolean).join(' · ') || 'Untitled', sub: c.defense ? `vs ${c.defense}` : '', items };
 }
 
 export function exportPlan(cards: Card[], includeDrafts: boolean) {
@@ -61,7 +76,9 @@ async function fontB64(url: string) {
 export async function exportPdf(cards: Card[], ws: Workspace, opts: ExportOptions) {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import('jspdf'), import('svg2pdf.js')]);
   const two = opts.perPage === 2;
-  const doc = new jsPDF({ orientation: two ? 'portrait' : 'landscape', unit: 'pt', format: 'letter' });
+  const deck = !two && !!opts.deck;
+  const deckFmt: [number, number] = [(DECK_W / 100) * 72, 612];
+  const doc = deck ? new jsPDF({ orientation: 'landscape', unit: 'pt', format: deckFmt }) : new jsPDF({ orientation: two ? 'portrait' : 'landscape', unit: 'pt', format: 'letter' });
   // Cards use Barlow; svg2pdf matches by family name and bold/normal.
   doc.addFileToVFS('Barlow-SemiBold.ttf', await fontB64(semiUrl));
   doc.addFont('Barlow-SemiBold.ttf', 'Barlow', 'normal');
@@ -80,7 +97,10 @@ export async function exportPdf(cards: Card[], ws: Workspace, opts: ExportOption
       const pages = layoutTeaching(c).totalPages;
       for (let page = 0; page < pages; page++) {
         const half = two ? slot % 2 : 0;
-        if (slot > 0 && half === 0) doc.addPage('letter', two ? 'portrait' : 'landscape');
+        if (slot > 0 && half === 0) {
+          if (deck) doc.addPage(deckFmt, 'landscape');
+          else doc.addPage('letter', two ? 'portrait' : 'landscape');
+        }
         slot++;
         host.innerHTML = renderToStaticMarkup(
           createElement(CardSvg, {
@@ -88,10 +108,12 @@ export async function exportPdf(cards: Card[], ws: Workspace, opts: ExportOption
             theme,
             ruleset: ws.ruleset,
             page,
+            big: opts.big,
             watermark: mark && isDraft(c) ? 'DRAFT' : undefined,
             footer: footerFor(c, ws),
           }),
         );
+        if (deck && page === 0) pdfDeckColumn(doc, c, theme);
         const svg = host.querySelector('svg')!;
         // Two-up: each card 500 x 386 pt (same 11 x 8.5 shape), stacked on a portrait page.
         if (two) await svg2pdf(svg, doc, { x: 56, y: half ? 399 : 7, width: 500, height: 386.4 });
@@ -112,6 +134,41 @@ export async function exportPdf(cards: Card[], ws: Workspace, opts: ExportOption
   await saveFile(blob, `${opts.fileName ?? fileBase(ws)}.pdf`);
 }
 
+type Doc = InstanceType<typeof import('jspdf').jsPDF>;
+function pdfDeckColumn(doc: Doc, c: Card, theme: Theme) {
+  const pt = (u: number) => (u / 100) * 72;
+  const x = pt(CARD_W + DECK_PAD);
+  const w = pt(DECK_W - CARD_W - DECK_PAD * 2);
+  const d = deckLines(c);
+  doc.setTextColor(theme.header);
+  doc.setFont('Barlow', 'bold');
+  doc.setFontSize(20);
+  let y = 60;
+  for (const line of doc.splitTextToSize(d.title, w) as string[]) {
+    doc.text(line, x, y);
+    y += 24;
+  }
+  if (d.sub) {
+    doc.setFont('Barlow', 'normal');
+    doc.setFontSize(13);
+    doc.text(doc.splitTextToSize(d.sub, w) as string[], x, y);
+    y += 26;
+  }
+  doc.setFont('Barlow', 'bold');
+  doc.setFontSize(10);
+  doc.text('COACHING POINTS', x, (y += 10));
+  y += 18;
+  doc.setFont('Barlow', 'normal');
+  doc.setFontSize(12);
+  if (!d.items.length) doc.text('None yet.', x, y);
+  for (const it of d.items) {
+    const lines = doc.splitTextToSize(`${it.label ? `${it.label}: ` : '• '}${it.text}`, w) as string[];
+    if (y + lines.length * 15 > 590) break;
+    doc.text(lines, x, y);
+    y += lines.length * 15 + 6;
+  }
+}
+
 // ---- PowerPoint (native, editable shapes) ----------------------------------
 
 const IN = (u: number) => u / 100; // card units are 1/100 inch
@@ -125,11 +182,11 @@ const PPT_FONT = 'Arial';
 export async function exportPptx(cards: Card[], ws: Workspace, opts: ExportOptions) {
   const { default: PptxGenJS } = await import('pptxgenjs');
   const pptx = new PptxGenJS();
-  pptx.defineLayout({ name: 'CARD', width: CARD_W / 100, height: CARD_H / 100 });
+  pptx.defineLayout({ name: 'CARD', width: (opts.deck ? DECK_W : CARD_W) / 100, height: CARD_H / 100 });
   pptx.layout = 'CARD';
   pptx.title = ws.packetName;
   const theme = THEMES[opts.theme];
-  for (const c of cards) addSlide(pptx, c, ws, theme, opts.draftMark ?? true);
+  for (const c of cards) addSlide(pptx, c, ws, theme, opts.draftMark ?? true, opts);
   const blob = (await pptx.write({ outputType: 'blob' })) as Blob;
   await saveFile(blob, `${opts.fileName ?? fileBase(ws)}.pptx`);
 }
@@ -137,8 +194,10 @@ export async function exportPptx(cards: Card[], ws: Workspace, opts: ExportOptio
 type Pptx = InstanceType<typeof import('pptxgenjs').default>;
 type Slide = ReturnType<Pptx['addSlide']>;
 
-function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme, mark: boolean) {
+function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme, mark: boolean, opts: ExportOptions) {
   const s: Slide = pptx.addSlide();
+  if (opts.deck) pptxDeckColumn(s, c, theme);
+  const big = opts.big ? 1.5 : 1;
   s.background = { color: hex(theme.paper) };
   const layout = layoutFor(c);
   const f = makeFrame(c.hash, ws.ruleset, layout);
@@ -227,7 +286,7 @@ function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme, mark: boolea
     if (p.shape === 'letter') {
       s.addText(p.label || '•', {
         x: IN(cx - 25), y: IN(cy - 22), w: IN(50), h: IN(44), align: 'center', valign: 'middle', margin: 0,
-        fontFace: PPT_FONT, fontSize: 24, bold: true, color, objectName: name,
+        fontFace: PPT_FONT, fontSize: 24 * big, bold: true, color, objectName: name,
       });
       continue;
     }
@@ -287,6 +346,21 @@ function addSlide(pptx: Pptx, c: Card, ws: Workspace, theme: Theme, mark: boolea
 }
 
 // One text box per column, so a coach can edit the notes as normal text.
+function pptxDeckColumn(s: Slide, c: Card, theme: Theme) {
+  const d = deckLines(c);
+  const x = IN(CARD_W + DECK_PAD);
+  const w = IN(DECK_W - CARD_W - DECK_PAD * 2);
+  const ink = hex(theme.header);
+  s.addShape('line', { x: IN(CARD_W + 4), y: IN(40), w: 0, h: IN(CARD_H - 80), line: { color: 'CCCCCC', width: 1 } });
+  s.addText(d.title, { x, y: IN(40), w, h: IN(90), fontFace: PPT_FONT, fontSize: 24, bold: true, color: ink, valign: 'top', margin: 0, fit: 'shrink' });
+  if (d.sub) s.addText(d.sub, { x, y: IN(132), w, h: IN(40), fontFace: PPT_FONT, fontSize: 15, color: ink, valign: 'top', margin: 0 });
+  const paras = d.items.length
+    ? d.items.map((it) => (it.label ? [{ text: `${it.label}: `, options: { bold: true } }, { text: it.text, options: { breakLine: true } }] : [{ text: it.text, options: { bullet: true, breakLine: true } }])).flat()
+    : [{ text: 'None yet.', options: {} }];
+  s.addText('COACHING POINTS', { x, y: IN(190), w, h: IN(26), fontFace: PPT_FONT, fontSize: 11, bold: true, color: ink, charSpacing: 1, margin: 0 });
+  s.addText(paras as never, { x, y: IN(222), w, h: IN(CARD_H - 280), fontFace: PPT_FONT, fontSize: 15, color: ink, valign: 'top', margin: 0, paraSpaceAfter: 6, objectName: 'coaching points' });
+}
+
 function addTeachingBox(s: Slide, box: Rect, page: TeachingPage | undefined, theme: Theme, more: string | null) {
   s.addShape('rect', { x: IN(box.x), y: IN(box.y), w: IN(box.w), h: IN(box.h), line: { color: hex(theme.frame), width: 1.6 }, fill: { type: 'none' } as never });
   const colW = colWidth(box.w);
