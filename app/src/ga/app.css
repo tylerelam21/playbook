@@ -172,3 +172,10 @@ a.mi.later { pointer-events: auto; }
 .insp input:not([type=checkbox]):not([type=radio]):not([type=range]), .insp select, .insp textarea, .modal input:not([type=checkbox]), .modal select, .modal textarea { font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); min-height: 40px; width: 100%; }
 .insp input:focus, .insp select:focus, .insp textarea:focus { outline: 2px solid var(--green); outline-offset: 0; border-color: transparent; }
 .idfield { height: 500px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.acct { position: relative; }
+.acct > button.av { border: 0; cursor: pointer; font: inherit; }
+.acct .sdot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink, #15181C); background: #9AA3AE; }
+.acct .sdot.saved { background: #22C55E; } .acct .sdot.saving, .acct .sdot.loading { background: #F59E0B; } .acct .sdot.offline, .acct .sdot.error { background: #EF4444; }
+.acct-pop { position: absolute; right: 0; top: calc(100% + 10px); width: 300px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 20px 40px -20px rgba(0,0,0,.45); padding: 16px; z-index: 50; display: flex; flex-direction: column; gap: 10px; font-size: 15px; text-align: left; }
+.acct-pop a { color: var(--green); font-weight: 600; }

@@ -2,6 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useStore } from '../store';
 import type { Unit } from '../model/types';
 import { allWeeks } from '../model/season';
+import { myEmail, signOut, useAccount } from '../cloud/account';
+import { useSync } from '../cloud/sync';
+import { SYNC_TEXT } from './views/Account';
 
 // ---- Hash routing (same URLs as the prototype: #schedule, #review, …) ------
 
@@ -146,9 +149,7 @@ export function TopBar({ route }: { route: string }) {
               This week: <b>{`${wk.label} ${wk.opp}`}</b>
             </a>
           )}
-          <div className="av" role="img" aria-label={team.coach || 'Coach'}>
-            {initials}
-          </div>
+          <AccountMenu initials={initials} />
         </div>
       </div>
       {m && (
@@ -175,6 +176,63 @@ export function TopBar({ route }: { route: string }) {
         </div>
       )}
     </header>
+  );
+}
+
+function AccountMenu({ initials }: { initials: string }) {
+  const [open, setOpen] = useState(false);
+  const { configured, session, teams, teamId } = useAccount();
+  const sync = useSync((s) => s.status);
+  const team = teams.find((t) => t.id === teamId);
+  useEffect(() => {
+    const close = (e: MouseEvent) => !(e.target as Element).closest('.acct') && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('click', close);
+    window.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('click', close);
+      window.removeEventListener('keydown', key);
+    };
+  }, []);
+  useEffect(() => {
+    const shut = () => setOpen(false);
+    window.addEventListener('hashchange', shut);
+    return () => window.removeEventListener('hashchange', shut);
+  }, []);
+  return (
+    <div className="acct">
+      <button className="av" aria-label="Account" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {initials}
+      </button>
+      {configured && session && <span className={`sdot ${sync}`} role="img" aria-label={SYNC_TEXT[sync]} />}
+      {open && (
+        <div className="acct-pop" role="dialog" aria-label="Account">
+          {!configured ? (
+            <span>Saved in this browser. Accounts aren’t switched on yet.</span>
+          ) : !session ? (
+            <>
+              <span>Saved in this browser only. Sign in to save to your staff and work on the same cards together.</span>
+              <a href="#sign-in">Sign in</a>
+            </>
+          ) : (
+            <>
+              <span>
+                <b>{team?.name || 'No staff yet'}</b>
+                <br />
+                <span className="label">{myEmail()}</span>
+              </span>
+              <span className="label" style={{ fontSize: 14 }}>
+                {SYNC_TEXT[sync]}
+              </span>
+              <a href="#staff">{teamId ? 'Your staff and invites' : 'Set up your staff'}</a>
+              <button className="link" style={{ padding: 0, alignSelf: 'flex-start' }} onClick={() => signOut()}>
+                Sign out
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

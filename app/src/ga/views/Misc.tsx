@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useStore } from '../../store';
 import { MENUS } from '../Shell';
+import { useAccount } from '../../cloud/account';
 
 export function Welcome() {
   const { team, setTeam } = useStore();
+  const configured = useAccount((s) => s.configured);
   const [staff, setStaff] = useState(team.staff);
   const [coach, setCoach] = useState(team.coach === 'Coach' ? '' : team.coach);
   const finish = (to: string) => {
@@ -17,6 +19,11 @@ export function Welcome() {
           Welcome, <i>Coach.</i>
         </h1>
         <p className="lede">Three quick things, then you can make your first card.</p>
+        {configured && (
+          <p style={{ margin: '12px 0 0' }}>
+            Already on a staff? <a href="#sign-in">Sign in</a> and your staff’s cards open.
+          </p>
+        )}
       </div>
       <section>
         <div className="sect">
@@ -97,7 +104,7 @@ const FAQ: [string, string][] = [
   ['How do I fix a card?', 'On Review, type or hold the mic and say the change, like “Will to a 30” or “corners press”. You see the change on the card before you apply it, and undo always works. You can also drag players and draw lines directly.'],
   ['Our printer is black and white.', 'Pick Black & white on the print screen. Lines keep their solid, dashed and wavy styles and the read numbers stay, so you can still tell who goes first.'],
   ['Can I edit cards in PowerPoint?', 'Yes. Every player and line comes out as its own shape. Changes you make in PowerPoint don’t come back into GA Draw.'],
-  ['Where are my cards saved?', 'In this browser on this computer for now. Accounts and sharing with your staff are coming.'],
+  ['Where are my cards saved?', 'If you’re signed in to a staff, in your staff’s account: every coach on the staff sees the same cards, on any computer or tablet, and changes show up for the others within seconds. If you aren’t signed in, they’re saved in this browser on this computer.'],
 ];
 
 export function Help() {
@@ -124,7 +131,7 @@ export function Help() {
           <div className="sect">
             <h2>Contact us</h2>
           </div>
-          <p style={{ color: 'var(--body)' }}>A contact form that reaches a real person is coming with accounts. Until then, tell your GA Draw contact what happened, with the play number if it’s about a card.</p>
+          <p style={{ color: 'var(--body)' }}>A contact form that reaches a real person is coming soon. Until then, tell your GA Draw contact what happened, with the play number if it’s about a card.</p>
         </section>
       </div>
     </>

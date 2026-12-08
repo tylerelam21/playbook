@@ -13,6 +13,7 @@ import { Defaults } from './ga/views/Defaults';
 import { Templates } from './ga/views/Templates';
 import { Library } from './ga/views/Library';
 import { Playbook } from './ga/views/Playbook';
+import { SignIn, Staff } from './ga/views/Account';
 import { ApplyLookDialog, SaveLookDialog } from './ui/LookDialogs';
 
 // Menu shortcuts that open the Schedule filtered to a unit and kind.
@@ -42,7 +43,7 @@ export default function App() {
   }, [route]);
 
   // First login: the welcome steps until the staff finishes them.
-  const view = !setUp ? 'welcome' : route;
+  const view = !setUp && route !== 'sign-in' && route !== 'staff' ? 'welcome' : route;
   let body: React.ReactNode;
   switch (view) {
     case 'welcome':
@@ -65,6 +66,12 @@ export default function App() {
       break;
     case 'help':
       body = <Help />;
+      break;
+    case 'sign-in':
+      body = <SignIn />;
+      break;
+    case 'staff':
+      body = <Staff />;
       break;
     case 'off-id':
       body = <Playbook book="off-id" />;
