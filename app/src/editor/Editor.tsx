@@ -4,7 +4,6 @@ import { CardSvg } from '../render/CardSvg';
 import { THEMES } from '../render/themes';
 import { CARD_H, CARD_W, describeSpot, fieldLimits, layoutFor, makeFrame, snap } from '../model/field';
 import { layoutTeaching } from '../render/teachingLayout';
-import { CommandBar } from './CommandBar';
 import { id } from '../model/samples';
 import type { Card, Pt } from '../model/types';
 import { buildPath } from '../render/pathGeom';
@@ -37,6 +36,7 @@ interface InlineEdit {
 export function Editor() {
   const card = useStore(activeCard);
   const { workspace, selection, tool, preset, layers, zoom } = useStore();
+  const ghost = useStore((s) => (s.ghost && s.ghost.id === card.id ? s.ghost : null));
   const theme = THEMES[workspace.theme];
   const frame = useMemo(() => makeFrame(card.hash, workspace.ruleset, layoutFor(card)), [card.hash, workspace.ruleset, card.mode]);
   const FIELD = frame.field;
@@ -58,18 +58,22 @@ export function Editor() {
 
   const scale = fit * zoom;
 
-  // Fit the card to the available space.
+  // Fit the card to the available space (leaving room for the command panel).
+  const [avail, setAvail] = useState({ w: 800, h: 600 });
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const w = el.clientWidth - 48;
-      const h = el.clientHeight - 48;
-      setFit(Math.max(0.2, Math.min(w / CARD_W, h / CARD_H)));
-    });
+    const ro = new ResizeObserver(() => setAvail({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    // The card sits in the page: fit its width, and keep the whole card on
+    // screen when the window is short.
+    const w = avail.w - 20;
+    const h = window.innerHeight - 140;
+    setFit(Math.max(0.2, Math.min(w / CARD_W, h / CARD_H)));
+  }, [avail]);
 
   // Leaving the path tool or switching cards cancels an unfinished path.
   useEffect(() => {
@@ -560,7 +564,7 @@ export function Editor() {
             : 'Drag to move · double-click a player to rename · double-click a line to add a bend';
 
   return (
-    <div className={`editor tool-${tool}`} ref={wrapRef}>
+    <div className={`canvas tool-${tool}`} ref={wrapRef}>
       {totalPages > 1 && (
         <div className="page-tabs">
           {Array.from({ length: totalPages }, (_, i) => (
@@ -570,7 +574,15 @@ export function Editor() {
           ))}
         </div>
       )}
-      {page > 0 ? (
+      {ghost && page === 0 ? (
+        <div className="stage" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
+          <div className="paper-shadow ghost-glow" />
+          <div className="svg-host">
+            <CardSvg card={ghost} theme={theme} ruleset={workspace.ruleset} />
+          </div>
+          <div className="ghost-badge">Preview · not applied yet</div>
+        </div>
+      ) : page > 0 ? (
         <div className="stage" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
           <div className="paper-shadow" />
           <div className="svg-host">
@@ -654,7 +666,6 @@ export function Editor() {
       )}
       {/* One bottom row so the command pill and the hint never sit on top of each other. */}
       <div className="stage-foot">
-        <CommandBar />
         <div className="hint">
           <span>{page > 0 ? 'Notes that don’t fit on the card continue here at the same size. Edit them in the Card panel.' : hint}</span>
         </div>

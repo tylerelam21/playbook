@@ -16,9 +16,9 @@ export const LABEL_GUTTER = 46;
 export const BULLET_GUTTER = 16;
 
 // Continuation pages: a slim header, then the whole page for notes.
-export const CONT_BOX = { x: 40, y: 150, w: 1020, h: CARD_H - 150 - 38 };
+export const CONT_BOX = { x: 29, y: 129, w: 1042, h: CARD_H - 129 - 38 };
 
-const FONT_FAMILY = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
+const FONT_FAMILY = "Barlow, Arial, sans-serif";
 let ctx: CanvasRenderingContext2D | null | undefined;
 const cache = new Map<string, number>();
 

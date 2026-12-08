@@ -11,16 +11,21 @@ export interface Theme {
   defense: string; // defensive letters
   header: string;
   headerMuted: string;
+  los: string; // line of scrimmage
+  ball: string;
   printable: boolean;
 }
 
+// GA Draw card colors: blue and orange for the two stunt players, magenta for
+// pressure, teal for coverage. Color only helps reading; lines and numbers
+// carry the meaning.
 const COLOR_INKS: Record<Ink, string> = {
-  ink: '#16181d',
-  red: '#d93a4a',
-  blue: '#2563d9',
-  green: '#178a4c',
-  orange: '#e0700f',
-  purple: '#7a4fd1',
+  ink: '#111111',
+  red: '#C2410C',
+  blue: '#1D4ED8',
+  green: '#0F766E',
+  orange: '#B45309',
+  purple: '#9D174D',
 };
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -28,13 +33,15 @@ export const THEMES: Record<ThemeId, Theme> = {
     id: 'print',
     name: 'Print',
     paper: '#ffffff',
-    frame: '#16181d',
-    hash: '#16181d',
+    frame: '#111111',
+    hash: '#9AA3AE',
     ink: COLOR_INKS,
     offense: '#16181d',
     defense: '#16181d',
-    header: '#16181d',
-    headerMuted: '#16181d',
+    header: '#111111',
+    headerMuted: '#5B6573',
+    los: '#B6C0CC',
+    ball: '#7C4A1E',
     printable: true,
   },
   mono: {
@@ -48,6 +55,8 @@ export const THEMES: Record<ThemeId, Theme> = {
     defense: '#000000',
     header: '#000000',
     headerMuted: '#000000',
+    los: '#999999',
+    ball: '#111111',
     printable: true,
   },
   chalk: {
@@ -68,6 +77,8 @@ export const THEMES: Record<ThemeId, Theme> = {
     defense: '#ffe680',
     header: '#f4f6ef',
     headerMuted: '#b8c9b5',
+    los: '#7f9a86',
+    ball: '#c9a26b',
     printable: false,
   },
   night: {
@@ -88,6 +99,8 @@ export const THEMES: Record<ThemeId, Theme> = {
     defense: '#ffd54a',
     header: '#e8ebf2',
     headerMuted: '#8a93a6',
+    los: '#3a4252',
+    ball: '#c9a26b',
     printable: false,
   },
 };

@@ -12,7 +12,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className={`modal${wide ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="mini" onClick={onClose} aria-label="Close">
+          <button className="icon-btn" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
@@ -37,11 +37,13 @@ function guessCol(h: string): Col | null {
   return null;
 }
 
-function normHash(v: string): Hash | null {
-  const x = v.trim().toUpperCase();
+export function normHash(v: string): Hash | null {
+  const x = v.trim().toUpperCase().replace(/\s+/g, ' ');
   if (['L', 'LT', 'LEFT', 'LH'].includes(x)) return 'L';
-  if (['R', 'RT', 'RIGHT', 'RH'].includes(x)) return 'R';
+  if (['LM', 'LEFT MIDDLE', 'L MID'].includes(x)) return 'LM';
   if (['M', 'MID', 'MIDDLE', 'C', 'CENTER'].includes(x)) return 'M';
+  if (['RM', 'RIGHT MIDDLE', 'R MID'].includes(x)) return 'RM';
+  if (['R', 'RT', 'RIGHT', 'RH'].includes(x)) return 'R';
   return null;
 }
 

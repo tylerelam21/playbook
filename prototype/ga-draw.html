@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GA Draw prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a coaching tool built like sideline gear: plain, sturdy, fast on game week
+   IDEA: the film room and the locker room whiteboard: dark header strip, bold block lettering, one hot accent
+   PICTURE: the printed scout card itself, drawn live; the editable defense on a field
+   COLOUR and TYPE: charcoal header, cool gray floor, white panels, safety orange for action; Barlow Condensed caps + Barlow
+   LAYOUT: dark top bar with mega menus, dark page banner, white work panels, tight 6px corners */
+:root{color-scheme:light dark;
+--bg:light-dark(#EEF0F3,#111317);--panel:light-dark(#FFFFFF,#1B1E23);--ink:light-dark(#15181C,#EEF0F2);
+--muted:light-dark(#59616B,#9DA5AF);--body:light-dark(#363D45,#CBD1D7);--line:light-dark(#D9DDE2,#2D3238);
+--soft:light-dark(#E3E6EA,#262A30);--green:light-dark(#C2410C,#FF7A33);--ongreen:light-dark(#FFFFFF,#111317);
+--gsoft:light-dark(#FDEBDD,#3A2416);--warn:light-dark(#FFF3C9,#3A3112);--warnink:light-dark(#4D3B00,#F5E3A3);--dot:#E0A100;
+--char:#16191D;--char2:#22262C}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--green);font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.serif{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-weight:400}
+h1{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-weight:400;font-size:clamp(40px,5.4vw,64px);line-height:1;margin:8px 0 0;text-wrap:balance}
+h1 i{font-style:italic}
+.label{font-size:14px;color:var(--muted)}
+.lede{font-size:18px;color:var(--body);margin:12px 0 0;max-width:620px}
+.sect{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--ink);margin:0 0 4px}
+.sect h2{margin:0;font-size:15px;font-weight:600}
+.sect h2.big{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-weight:400;font-size:32px;line-height:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border:0;border-radius:8px;background:var(--green);color:var(--ongreen);font-weight:600;font-size:17px;text-decoration:none;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:8px;background:transparent;font-weight:600;font-size:15px;text-decoration:none;color:var(--ink);cursor:pointer}
+.link{background:none;border:0;padding:12px 0;color:var(--green);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.seg{display:inline-flex;padding:3px;background:var(--soft);border-radius:10px;flex-wrap:wrap}
+.seg button{min-height:40px;min-width:44px;padding:0 14px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.row{display:flex;flex-wrap:wrap;gap:20px}
+input[type=text],textarea,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:44px;width:100%}
+/* top bar */
+.top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;min-height:68px}
+.mark{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-size:28px;line-height:1;color:var(--ink);text-decoration:none;font-weight:400}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.nav button,.nav a{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;cursor:pointer}
+.nav button[aria-expanded=true]{background:var(--soft)}
+.nav .on{box-shadow:inset 0 -2px 0 var(--green)}
+.nav .sep{width:1px;height:22px;background:var(--line);margin:0 6px}
+.me{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
+.me a{color:var(--muted);font-weight:400;text-decoration:none}.me b{color:var(--ink)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--green);color:var(--ongreen);display:grid;place-items:center;font-size:13px;font-weight:700}
+.mega{position:absolute;left:0;right:0;top:100%;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 24px 40px -24px rgba(0,0,0,.3)}
+.mega .wrap{display:flex;flex-wrap:wrap;gap:24px;padding-top:26px;padding-bottom:30px}
+.mega .intro{flex:1 1 220px}.mega .intro .serif{font-size:38px;line-height:1}
+.mega .items{flex:3 1 560px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.mi{display:block;padding:16px 18px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:400}
+.mi b{display:block;font-size:17px;font-weight:600}.mi span{font-size:14px;color:var(--muted)}
+a.mi:hover{border-color:var(--green)}
+.mi.later{border-style:dashed;color:var(--muted)}.mi.later b{color:var(--muted)}
+.mi small{font-size:12px;font-weight:600;margin-left:6px}
+main{padding:44px 0 72px}
+.foot{border-top:1px solid var(--line);padding:22px 0 40px;font-size:14px;color:var(--muted)}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:6px 18px}
+.foot a{font-weight:500}
+/* lists */
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:22px 0;border-bottom:1px solid var(--line)}
+.line .day{flex:0 0 170px;font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-size:34px;line-height:1}
+.line .what{flex:1 1 220px;color:var(--body)}
+.line .st{flex:0 1 220px;font-size:15px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.st.warn{color:var(--warnink)}.st.ok{color:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot);flex:none}
+.later-band{display:flex;flex-wrap:wrap;gap:28px;padding:30px;background:var(--soft);border-radius:12px;margin-top:44px}
+/* field editor */
+.fieldbox{overflow-x:auto}
+.field{position:relative;min-width:600px;height:440px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.los{position:absolute;left:0;right:0;top:96px;border-top:1.5px dashed var(--line)}
+.ftag{position:absolute;left:16px;font-size:12px;color:var(--muted)}
+.oc{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:1.5px solid var(--muted);opacity:.55}
+.chip{position:absolute;transform:translate(-50%,-50%);min-width:64px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.chip .l{font-family:"Barlow Condensed",Arial Narrow,sans-serif;font-size:30px;line-height:.9}
+.chip .n{font-size:12px;font-weight:600;white-space:nowrap}
+.chip .t{font-size:10px;font-weight:700;color:var(--green)}
+.chip.sel{background:var(--gsoft);border:2px solid var(--green)}
+.editor{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.editor label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.warnbox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;background:var(--warn);color:var(--warnink);border-radius:10px}
+.warnbox p{flex:1 1 300px;margin:0;font-size:15px}
+.warnbox .btn2{border-color:var(--warnink);color:var(--warnink)}
+.dark{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+/* schedule */
+.wk{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 10px;border:0;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;text-align:left}
+.wk .w{flex:0 0 84px;font-size:13px;color:var(--muted)}.wk .x{flex:1;font-weight:600}
+.wk[aria-current=true]{background:var(--gsoft);box-shadow:inset 3px 0 0 var(--green)}
+.grp{font-size:13px;color:var(--muted);padding:20px 0 8px;border-bottom:1px solid var(--ink)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
+.panel.later{border-style:dashed;color:var(--muted)}
+.pl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:14px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.pl span{font-weight:400;font-size:14px;color:var(--muted)}
+/* upload */
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.th{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.th .im{aspect-ratio:4/3;border-radius:8px;background:var(--soft);overflow:hidden;display:grid;place-items:center;color:var(--muted)}
+.th img,.th video{width:100%;height:100%;object-fit:cover}
+.mic{width:80px;height:80px;flex:none;border-radius:50%;border:0;background:var(--green);display:grid;place-items:center;cursor:pointer}
+.clip{padding:14px 0;border-top:1px solid var(--line);font-size:15px}.clip i{color:var(--body)}
+.grid5{display:grid;grid-template-columns:60px 60px 1.4fr 1.6fr 60px;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.grid4{display:grid;grid-template-columns:40px 1fr 1fr 2fr;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}.grid4.h{font-size:13px;color:var(--muted);border-top:0}
+.grid5.h{font-size:13px;color:var(--muted);border-top:0}
+/* questions */
+.q{display:flex;flex-direction:column;gap:12px;padding:22px 0;border-top:1px solid var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:46px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;cursor:pointer}
+.opt[aria-pressed=true]{background:var(--green);color:var(--ongreen);border-color:var(--green)}
+/* review */
+.rv{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.pls{flex:1 1 210px}
+.pb{width:100%;display:flex;align-items:center;gap:6px;min-height:46px;padding:0 10px;border:0;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;font-size:15px;text-align:left}
+.pb .p{width:26px;font-size:12px;color:var(--muted)}.pb .k{width:22px;font-weight:700}.pb .c{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb[aria-current=true]{background:var(--gsoft);box-shadow:inset 3px 0 0 var(--green);font-weight:600}
+.cardwrap{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 20px 40px -28px rgba(0,0,0,.4)}
+.cardwrap svg{display:block;width:100%;height:auto}
+.fixbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.fixbar input{flex:1 1 260px;border:0;background:transparent}
+.fixbar .mic{width:46px;height:46px}
+.side{flex:1 1 250px;display:flex;flex-direction:column;gap:26px}
+/* export */
+.radio{display:flex;gap:12px;align-items:flex-start;padding:15px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.radio input{margin-top:5px;width:18px;height:18px;accent-color:var(--green)}
+.stack{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.mini{background:#fff;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.mini svg{display:block;width:100%;height:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);max-width:min(560px,92vw);padding:14px 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* GA Draw: athletic restyle */
+.serif,h1,.sect h2.big,.line .day,.chip .l{font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+h1{font-size:clamp(38px,4.8vw,58px);line-height:.98}
+h1 i{font-style:normal;color:var(--green)}
+.sect{border-bottom:3px solid var(--ink)}
+.sect h2{text-transform:uppercase;font-size:14px;font-weight:700;letter-spacing:.04em}
+.sect h2.big{letter-spacing:0;text-transform:uppercase;font-size:30px}
+.line .day{font-size:28px}
+.btn,.btn2,.seg,.seg button,input[type=text],textarea,select,.opt{border-radius:6px}
+.btn{text-transform:uppercase;letter-spacing:.03em;font-weight:700;font-size:16px}
+.panel,.field,.editor,.cardwrap,.fixbar,.later-band,.mi{border-radius:8px}
+.top{background:var(--char);border-bottom:0;color:#fff}
+.mark{font-weight:700;font-size:28px;letter-spacing:.02em;text-transform:uppercase;color:#fff;display:flex;align-items:center;gap:8px}
+.mark .g{background:var(--green);color:#fff;padding:2px 7px 0;border-radius:4px;line-height:1.05}
+:root[data-theme=dark] .mark .g{color:#111317}
+.nav button,.nav a{color:#fff;text-transform:uppercase;font-size:14px;letter-spacing:.04em;font-weight:700;border-radius:4px}
+.nav button[aria-expanded=true]{background:var(--char2)}
+.nav .on{box-shadow:inset 0 -3px 0 #FF7A33}
+.nav .sep{background:#3A4049}
+.me,.me a{color:#B8C0C9}.me b{color:#fff}
+.mega{color:var(--ink);border-top:3px solid var(--green)}
+.later-band{background:var(--char);color:#fff}.later-band .label{color:#B8C0C9}.later-band b{color:#fff!important}.later-band div[style*="border-top"]{border-color:#3A4049!important;color:#D5DBE1}
+.chip.sel{background:var(--gsoft)}
+.wk[aria-current=true],.pb[aria-current=true]{background:var(--gsoft)}
+.foot{background:var(--char);color:#B8C0C9;border-top:0}.foot a{color:#FF9A5C}
+.days{display:flex;flex-wrap:wrap;border-bottom:3px solid var(--ink)}
+.days button{min-height:46px;padding:0 18px;border:0;background:transparent;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);cursor:pointer}
+.days button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.folder{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:118px;padding:16px;border:1px solid var(--line);border-top:4px solid var(--green);border-radius:8px;background:var(--panel);cursor:pointer;text-align:left}
+.folder:hover{border-color:var(--green)}
+.folder .fp{font-size:13px;font-weight:700;color:var(--muted)}
+.folder .fn{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:24px;text-transform:uppercase;line-height:1.05}
+.folder .fc{margin-top:auto;font-size:14px;color:var(--body)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.tpl{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);text-align:left;cursor:pointer}
+.tpl .tim{display:block;width:100%;aspect-ratio:160/124;border-radius:4px;overflow:hidden}
+.tpl b{font-size:16px}.tpl span:not(.tim):not(.tag){font-size:14px;color:var(--muted)}
+.tpl[aria-pressed=true]{border:2px solid var(--green);background:var(--gsoft)}
+.tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--green);color:var(--ongreen);padding:2px 6px;border-radius:3px;margin-left:4px;vertical-align:2px}
+.btn2[disabled]{opacity:.35;cursor:default}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:220px;padding:28px;border:2px dashed var(--muted);border-radius:8px;background:var(--panel);text-align:center;cursor:pointer;color:var(--green)}
+.drop:hover,.drop:focus-within{border-color:var(--green);background:var(--gsoft)}
+.drop b{font-family:"Barlow Condensed",sans-serif;font-size:26px;text-transform:uppercase;color:var(--ink)}.drop span{color:var(--muted)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+@media(max-width:600px){.me a{display:none}.line .day{flex-basis:100%}.grid5{grid-template-columns:40px 40px 1fr 1fr 40px;font-size:13px}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main><div class="wrap" id="app"></div></main>
+<footer class="foot"><div class="wrap">
+<span>Prototype with sample data. Jump to:</span>
+<a href="#welcome">First login</a><a href="#schedule">Schedule (home)</a><a href="#def-id">Defensive Identification</a><a href="#offense-library">Library</a><a href="#new-script">New script</a><a href="#questions">Questions</a><a href="#review">Review</a><a href="#export">Print</a><a href="#help">Help</a>
+</div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MIC = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const CHEV = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+const RULES = [
+  ['strength', 'Strong side (to the TE / passing strength)', 'STR'], ['weak', 'Weak side (away from strength)', 'WK'],
+  ['field', 'Field (wide side of the field)', 'FLD'], ['boundary', 'Boundary (short side of the field)', 'BND'],
+  ['left', 'Always offense’s left', 'LEFT'], ['right', 'Always offense’s right', 'RIGHT'], ['middle', 'Middle (no side)', 'MID']
+];
+const TAG = Object.fromEntries(RULES.map((r) => [r[0], r[2]]));
+const PKG = { base: 'Base 4-3', nickel: 'Nickel', '34': '3-4' };
+const SRC = { you: 'You set this', pb: 'From your playbook', fix: 'Learned from a fix', gen: 'Generic default' };
+
+const S = {
+  menu: null, pkg: 'base', sel: 'fs', week: 'w9', idx: 6, bw: false, fmt: 'pptx', ink: 'color', per: '1',
+  answers: {}, fixes: [], files: [], resolved: {},
+  players: [
+    { id: 'cbL', g: 'Strong corner', ours: 'Corner', letter: 'C', s: 'gen', rule: 'strength', pos: { base: [9, 214], nickel: [9, 214], '34': [9, 214] } },
+    { id: 'cbR', g: 'Weak corner', ours: 'Corner', letter: 'C', s: 'gen', rule: 'weak', pos: { base: [91, 214], nickel: [91, 214], '34': [91, 214] } },
+    { id: 'sam', g: 'Strong-side linebacker', ours: 'Sam', letter: 'S', s: 'you', rule: 'strength', pos: { base: [30, 214], '34': [27, 150] } },
+    { id: 'star', g: 'Nickel', ours: 'Star', letter: '*', s: 'fix', rule: 'strength', pos: { nickel: [22, 210] } },
+    { id: 'de', g: 'Strong-side end', ours: 'End', letter: 'E', s: 'gen', rule: 'strength', pos: { base: [39, 140], nickel: [39, 140] } },
+    { id: 'dt', g: '3-technique tackle', ours: 'Tackle', letter: 'T', s: 'pb', rule: 'strength', pos: { base: [47, 140], nickel: [47, 140] } },
+    { id: 'nt', g: 'Nose', ours: 'Nose', letter: 'N', s: 'gen', rule: 'middle', pos: { base: [55, 140], nickel: [55, 140], '34': [50, 140] } },
+    { id: 'we', g: 'Weak-side end', ours: 'Rush', letter: 'R', s: 'pb', rule: 'weak', pos: { base: [63, 140], nickel: [63, 140] } },
+    { id: 'e5s', g: 'Strong 5-technique end', ours: 'End', letter: 'E', s: 'gen', rule: 'strength', pos: { '34': [40, 140] } },
+    { id: 'e5w', g: 'Weak 5-technique end', ours: 'End', letter: 'E', s: 'gen', rule: 'weak', pos: { '34': [60, 140] } },
+    { id: 'jack', g: 'Weak outside linebacker', ours: 'Jack', letter: 'J', s: 'pb', rule: 'weak', pos: { '34': [73, 150] } },
+    { id: 'mike', g: 'Middle linebacker', ours: 'Mike', letter: 'M', s: 'you', rule: 'middle', pos: { base: [50, 226], nickel: [46, 226], '34': [44, 226] } },
+    { id: 'will', g: 'Weak-side linebacker', ours: 'Will', letter: 'W', s: 'you', rule: 'weak', pos: { base: [66, 214], nickel: [60, 226], '34': [57, 226] } },
+    { id: 'ss', g: 'Strong safety', ours: 'Strong', letter: '$', s: 'gen', rule: 'strength', note: '', pos: { base: [36, 330], nickel: [36, 330], '34': [36, 330] } },
+    { id: 'fs', g: 'Free safety', ours: 'Free', letter: 'F', s: 'you', rule: 'boundary', note: 'We always call the boundary safety the Free, no matter what.', pos: { base: [64, 350], nickel: [64, 350], '34': [64, 350] } }
+  ],
+  plays: [
+    { per: 2, num: 1, play: 'Lead 22 Power', def: 'Under · Cov 1', spot: 'M', w: [], heard: '“Play 1, Lead 22 Power versus Under, Cover 1, middle of the field.”' },
+    { per: 2, num: 2, play: 'Rich 11 Bang', def: 'Over · Cov 3', spot: 'R', w: [], heard: '“Rich 11 Bang, Over, Cover 3.”' },
+    { per: 2, num: 3, play: 'Rock 63 Sail', def: 'Over · Cov 4', spot: 'LM', w: [], heard: '“Rock 63 Sail, Over, quarters.”' },
+    { per: 2, num: 4, play: 'Roy 11 Bang', def: '? · 4 Steal', spot: 'L', w: [], heard: '“Play 4, Roy 11 Bang versus 4 Steal, corners pressed.”' },
+    { per: 2, num: 5, play: 'Lead 22 Power', def: 'Bear · Cov 1', spot: 'RM', w: ['Mike and the Tackle both fit the strong A gap.'], heard: '“Bear front, Mike fills, Cover 1.”' },
+    { per: 2, num: 6, play: 'Roy 11 Bang', def: 'Over · Chop', spot: 'M', w: [], heard: '“Over, Chop.”' },
+    { per: 3, num: 7, play: 'Roy 11 Bang', def: 'Over · Cov 3 · Sam Fire · Tex', spot: 'L', w: ['Hash: you said “left,” so it’s set to L. Switch to LM if you meant left middle.'], heard: '“Period 3, play 7, Roy 11 Bang versus Over, Cover 3, Sam fire, tackle goes first on the tex. Corners at 7, inside leverage.”' },
+    { per: 3, num: 8, play: 'Roy 11 Bang', def: 'Over · Cov 3 · Will Fire', spot: 'LM', w: [], heard: 'Typed: “Play 8: same as 7 but Will fires instead of Sam.”' },
+    { per: 3, num: 9, play: 'Rock 63 Sail', def: 'Cov 4 · Tex', spot: 'M', w: ['Two defenders in the weak B gap after the tex: End and Will.'], heard: '“Tex up front, Cover 4 behind it.”' },
+    { per: 3, num: 10, play: 'Rich 11 Bang', def: 'Under · Cov 2', spot: 'R', w: [], heard: '“Rich 11 Bang, Under, Cover 2.”' }
+  ]
+};
+const QS = [
+  { play: 4, call: 'Roy 11 Bang vs 4 Steal', ask: 'No front was given. Which front?', heard: '“Play 4, Roy 11 Bang versus 4 Steal, corners pressed.”', opts: ['Over', 'Under', 'Bear', 'Same as Play 3 (Over)'], apply: (o) => { S.plays[3].def = (o === 3 ? 'Over' : ['Over', 'Under', 'Bear'][o]) + ' · 4 Steal'; } },
+  { play: 9, call: 'Rock 63 Sail vs Cov 4 Tex', ask: 'Who goes first on the tex?', heard: '“…tex up front, Cover 4 behind it.”', opts: ['End first', 'Tackle first'], apply: () => {} },
+  { play: 15, call: 'Lead 22 Power vs Under Cov 1', ask: 'The script says LM, but you said “right hash.” Which one?', heard: '“Play 15, right hash, Lead 22 Power…”', opts: ['LM (script)', 'R (what I said)'], apply: () => {} }
+];
+const P = (id) => S.players.find((p) => p.id === id);
+const nm = (id) => P(id).ours;
+const lt = (id) => P(id).letter || '?';
+
+let tt;
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3200); };
+
+/* ---------- the printed card, drawn as one SVG ---------- */
+function card(p, opt) {
+  const bw = opt.bw, spot = p.spot;
+  const dx = { L: 180, LM: 90, M: 0, RM: -90, R: -180 }[spot];
+  const c1 = bw ? '#111' : '#1D4ED8', c2 = bw ? '#111' : '#C2410C', cb = bw ? '#111' : '#9D174D';
+  const zf = bw ? '#EDEDED' : '#D7F0EE', zs = bw ? '#555' : '#0F766E', d2 = bw ? '9 5' : 'none';
+  const uid = 'k' + Math.random().toString(36).slice(2, 7);
+  const cols = [[28, 110, 'PLAY #', p.num], [138, 110, 'PERIOD', p.per], [248, 273, 'PLAY', p.play], [521, 397, 'DEFENSE', p.def], [918, 110, 'HASH', spot]];
+  const head = cols.map(([x, w, l, v], i) => {
+    const last = i === 4, size = String(v).length > 22 ? 22 : 30;
+    return `<rect x="${x}" y="28" width="${w}" height="84" fill="${last ? '#111' : '#fff'}" stroke="#111" stroke-width="2"/>
+<text x="${x + 10}" y="50" font-size="12" font-weight="700" fill="${last ? '#fff' : '#111'}" letter-spacing="1">${l}</text>
+<text x="${x + 10}" y="96" font-size="${size}" font-weight="700" fill="${last ? '#fff' : '#111'}">${esc(v)}</text>`;
+  }).join('');
+  const O = (x, y, t) => `<circle cx="${x}" cy="${y}" r="14" fill="#fff" stroke="#111" stroke-width="2"/>${t ? `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="700">${t}</text>` : ''}`;
+  const D = (x, y, t, f, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz || 28}" font-weight="700" fill="${f}">${esc(t)}</text>`;
+  const zone = (x, y, rx, ry, t, fs) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${zf}" stroke="${zs}" stroke-width="1.5"/><text x="${x}" y="${y + 26}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${zs}">${t}</text>`;
+  const mk = (id, f) => `<marker id="${uid + id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${f}"/></marker>`;
+  const ss = lt('ss').length > 1 ? lt('ss') : lt('ss');
+  return `<svg viewBox="0 0 1056 816" role="img" aria-label="Scout card: play ${esc(p.num)}, ${esc(p.play)} versus ${esc(p.def)}, ball on ${spot}" font-family="Barlow, Arial, sans-serif">
+<defs>${mk('a', c1)}${mk('b', c2)}${mk('c', cb)}${mk('g', '#8A94A0')}</defs>
+<rect width="1056" height="816" fill="#fff"/>${head}
+<g transform="translate(28,124)">
+<rect x="0" y="0" width="1000" height="560" fill="none" stroke="#111" stroke-width="2"/>
+<line x1="320" y1="6" x2="320" y2="554" stroke="#9AA3AE" stroke-width="14" stroke-dasharray="2 38"/>
+<line x1="680" y1="6" x2="680" y2="554" stroke="#9AA3AE" stroke-width="14" stroke-dasharray="2 38"/>
+<text x="680" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#5B6573">L HASH</text>
+<text x="320" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="#5B6573">R HASH</text>
+<line x1="2" y1="230" x2="998" y2="230" stroke="#B6C0CC" stroke-width="1.5" stroke-dasharray="6 6"/>
+<g transform="translate(${dx},0)">
+${zone(220, 488, 125, 36, 'DEEP 1/3', 13)}${zone(500, 488, 125, 36, 'DEEP 1/3', 13)}${zone(780, 488, 125, 36, 'DEEP 1/3', 13)}
+${zone(300, 366, 70, 26, 'CURL/FLAT', 12)}${zone(470, 366, 60, 24, 'HOOK', 12)}${zone(680, 366, 70, 26, 'CURL/FLAT', 12)}
+<g stroke="#8A94A0" stroke-width="1.5" fill="none" marker-end="url(#${uid}g)"><path d="M240 222 L240 445"/><path d="M330 222 L330 432"/><path d="M398 206 Q385 262 305 282"/><path d="M770 222 L770 290 L705 330"/></g>
+<rect x="487" y="197" width="26" height="26" fill="#fff" stroke="#111" stroke-width="2"/>
+${O(465, 210)}${O(535, 210)}${O(430, 210)}${O(570, 210)}${O(500, 150, 'Q')}${O(545, 150, 'R')}${O(398, 192, 'Y')}${O(330, 208, 'H')}${O(240, 208, 'Z')}${O(770, 208, 'X')}
+<ellipse cx="500" cy="228" rx="8" ry="5" fill="${bw ? '#111' : '#7C4A1E'}"/>
+<path d="M458 250 L424 237" stroke="${c1}" stroke-width="3" fill="none" marker-end="url(#${uid}a)"/>
+<path d="M405 250 Q425 246 446 238" stroke="${c2}" stroke-width="3" fill="none" stroke-dasharray="${d2}" marker-end="url(#${uid}b)"/>
+<path d="M330 288 L372 240" stroke="${cb}" stroke-width="3.5" fill="none" marker-end="url(#${uid}c)"/>
+<path d="M500 302 L483 242" stroke="#111" stroke-width="2.5" fill="none" stroke-dasharray="2 6" stroke-linecap="round"/>
+<g stroke="${zs}" stroke-width="1.5" fill="none"><path d="M245 330 L228 450"/><path d="M520 440 L505 455"/><path d="M755 330 L772 450"/><path d="M386 392 L330 372"/><path d="M600 324 L660 350"/></g>
+${D(405, 272, lt('de'), c2)}${D(458, 272, lt('dt'), c1)}${D(515, 272, lt('nt'), '#111')}${D(590, 272, lt('we'), '#111')}
+${D(330, 302, lt('sam'), cb)}${D(500, 318, lt('mike'), '#111')}${D(597, 318, lt('will'), '#111')}
+${D(250, 325, lt('cbL'), '#111')}${D(752, 325, lt('cbR'), '#111')}${D(390, 400, ss, '#111', 26)}${D(522, 438, lt('fs'), '#111', 26)}
+<circle cx="474" cy="246" r="10" fill="${c1}"/><text x="474" y="251" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">1</text>
+<circle cx="388" cy="246" r="10" fill="${c2}"/><text x="388" y="251" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">2</text>
+</g></g>
+<g font-size="18" font-weight="600" fill="#111">
+<text x="28" y="724">1. ${esc(nm('dt'))} goes first, ${esc(nm('de'))} loops inside.</text>
+<text x="540" y="724">${esc(nm('sam'))} fires D gap on the snap.</text>
+<text x="28" y="756">Corners 7 yds, inside leverage.</text>
+<text x="540" y="756">${esc(nm('mike'))}: A-gap run fit (dotted).</text>
+</g></svg>`;
+}
+
+/* ---------- top bar ---------- */
+const MENUS = {
+  offense: { label: 'Offense', blurb: 'Everything our offense practices against, and how we name it.', items: [
+    ['Installs', 'Teach our plays to our players.', 'offense-installs'], ['Scout Cards', 'Show our offense the defense it will see.', 'scout-cards'], ['Library', 'Find any card or install from any week.', 'offense-library'],
+    ['Our Playbook', 'Our formations, plays and what we call them.', 'offense-playbook'], ['Defensive Identification', 'How we name fronts, coverages, blitzes and positions.', 'def-id'],
+    ['Practice Defaults', 'Our periods for each day, like Inside Run, 7 on 7 and Team.', 'offense-defaults'],
+    ['Templates', 'The scout card and install layouts we print.', 'offense-templates']] },
+  defense: { label: 'Defense', blurb: 'Everything our defense practices against, and how we name it.', items: [
+    ['Installs', 'Teach our fronts and coverages.', 'defense-installs'], ['Scout Cards', 'Show our defense the offense it will see.', 'defense-scout-cards'], ['Library', 'Find any card or install from any week.', 'defense-library'],
+    ['Our Playbook', 'Our fronts, coverages and calls.', 'defense-playbook'], ['Offensive Identification', 'How we name formations, motions and plays.', 'off-id'],
+    ['Practice Defaults', 'Our periods for each day, like Inside Run, Pass Skelly and Team.', 'defense-defaults'],
+    ['Templates', 'The scout card and install layouts we print.', 'defense-templates']] },
+  special: { label: 'Special Teams', blurb: 'Kicking game installs and looks.', items: [
+    ['Installs', 'Teach each unit.', 'special-installs'], ['Scout Cards', 'Show each unit the look it will see.', 'special-scout-cards'], ['Library', 'Find any card or install from any week.', 'special-library'], ['Our Playbook', 'Our units and calls.', 'special-playbook'],
+    ['Practice Defaults', 'Which units we work each day.', 'special-defaults'],
+    ['Templates', 'The scout card and install layouts we print.', 'special-templates']] }
+};
+const SECTION = { 'scout-cards': 'offense', 'def-id': 'offense', 'new-script': 'offense', questions: 'offense', review: 'offense', export: 'offense', schedule: 'schedule', help: 'help',
+  'offense-installs': 'offense', 'offense-playbook': 'offense', 'defense-installs': 'defense', 'defense-scout-cards': 'defense', 'defense-playbook': 'defense', 'off-id': 'defense',
+  'special-installs': 'special', 'special-scout-cards': 'special', 'special-playbook': 'special',
+  'offense-defaults': 'offense', 'defense-defaults': 'defense', 'special-defaults': 'special',
+  'offense-library': 'offense', 'defense-library': 'defense', 'special-library': 'special',
+  'offense-templates': 'offense', 'defense-templates': 'defense', 'special-templates': 'special' };
+function renderTop() {
+  const v = view(), sec = SECTION[v];
+  if (v === 'welcome') { $('#top').innerHTML = `<div class="wrap"><span class="mark"><span class="g">GA</span>Draw</span></div>`; return; }
+  const m = S.menu && MENUS[S.menu];
+  $('#top').innerHTML = `<div class="wrap"><a class="mark" href="#schedule" aria-label="GA Draw home"><span class="g">GA</span>Draw</a>
+<nav class="nav" aria-label="Main">${Object.keys(MENUS).map((k) => `<button data-act="menu" data-m="${k}" aria-expanded="${S.menu === k}" class="${sec === k ? 'on' : ''}">${MENUS[k].label}${CHEV}</button>`).join('')}
+<span class="sep" aria-hidden="true"></span><a href="#schedule" class="${sec === 'schedule' ? 'on' : ''}">Schedule</a><a href="#help" class="${sec === 'help' ? 'on' : ''}">Help</a></nav>
+<div class="me"><a href="#schedule">This week: <b>Week 9 vs Falcons</b></a><div class="av" role="img" aria-label="Coach Sproles">NS</div></div></div>
+${m ? `<div class="mega"><div class="wrap"><div class="intro"><div class="serif">${m.label}</div><p class="label" style="font-size:15px;margin:10px 0 0;max-width:240px">${m.blurb}</p></div>
+<div class="items">${m.items.map(([t, d, h]) => `<a class="mi" href="#${h}"><b>${t}</b><span>${d}</span></a>`).join('')}</div></div></div>` : ''}`;
+}
+
+/* ---------- views ---------- */
+const answered = () => Object.keys(S.answers).length;
+const V = {};
+V.welcome = () => `<div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:40px">
+<div><h1 style="font-size:clamp(48px,7vw,80px)">Welcome, <i>Coach.</i></h1><p class="lede">Three quick things, then you can make your first card.</p></div>
+<section><div class="sect"><h2>1 · Your staff</h2></div><div class="row" style="padding-top:14px">
+<div style="flex:2 1 260px"><label for="staff" style="display:block;font-weight:600;margin-bottom:6px">Staff or school name</label><input type="text" id="staff" placeholder="e.g. Grady Football"></div>
+<div style="flex:1 1 220px"><div style="font-weight:600;margin-bottom:6px">Level</div><div class="seg" role="group" aria-label="Level"><button data-act="lvl" aria-pressed="true">High school</button><button data-act="lvl" aria-pressed="false">College</button></div></div></div></section>
+<section><div class="sect"><h2>2 · Make the cards look like yours</h2></div><div class="row" style="padding-top:14px">
+<label class="panel" style="flex:1 1 280px;border:2px solid var(--green);cursor:pointer"><b style="font-size:17px">Upload one of your cards</b><p class="label" style="margin:6px 0 10px;font-size:15px">A Visio, PowerPoint or PDF card your staff already uses. We copy the header, symbols and fonts.</p><input type="file" accept=".vsdx,.pptx,.pdf" data-act="tplfile" style="font-size:14px"></label>
+<div class="panel" style="flex:1 1 280px"><b style="font-size:17px">Or use the standard card</b><p class="label" style="margin:6px 0 0;font-size:15px">Header: Play #, Period, Play, Defense, Hash. Swap in your own card any time.</p></div></div></section>
+<section><div class="sect"><h2>3 · Your terminology</h2></div><p style="color:var(--body)">Generic football terms work right away: 3x1, 2x2, Over, Cover 3, Sam, Mike, Will. Set up your names now, or start and fix cards as you go. The app learns from every fix.</p>
+<div class="row" style="align-items:center"><a class="btn" href="#schedule">Start making cards</a><a href="#def-id">Set up our names first</a></div></section></div>`;
+
+V['scout-cards'] = () => {
+  const left = 3 - answered();
+  return `<section class="row" style="align-items:flex-end;justify-content:space-between;gap:28px">
+<div style="flex:1 1 520px"><div class="label">Offense · Scout Cards</div><h1 style="font-size:clamp(46px,6.4vw,76px)">Week 9 vs <i>Falcons</i></h1>
+<p class="lede">Snap the whiteboard, talk through the plays the way you would to your staff, and print the stack for the scout team.</p></div>
+<div class="row" style="align-items:center"><button class="btn" data-act="upload" data-kind="scout" data-side="offense">Upload video</button><button class="link" data-act="upload" data-kind="scout" data-side="offense">Type plays instead</button></div></section>
+<section style="margin-top:44px"><div class="sect"><h2>This week's scripts</h2><a href="#schedule">See the full schedule</a></div>
+<div class="line"><div class="day">Tuesday</div><div class="what">Periods 3–6 · 22 cards</div><div class="st">Printed Tuesday, 6:40 a.m.</div><a href="#export">Print again</a></div>
+<div class="line"><div class="day">Wednesday</div><div class="what">Periods 2–5 · 24 cards</div>${left ? `<div class="st warn"><span class="dot"></span>${left} question${left > 1 ? 's' : ''} for you</div><a class="btn2" href="#questions">Answer</a>` : `<div class="st ok">Ready to review</div><a class="btn2" href="#review">Review</a>`}</div>
+<div class="line"><div class="day">Thursday</div><div class="what">Walk-through</div><div class="st">Not started</div><a href="#new-script">Start</a></div></section>
+<section class="later-band"><div style="flex:1 1 260px"><div class="label">Opponent summary · built from this week's cards</div><div class="serif" style="font-size:32px;line-height:1.05;margin-top:6px">How the Falcons play defense</div></div>
+<div style="flex:2 1 400px;color:var(--body)">${[['Base', 'Over front, Cover 3 sky. Corners at 7, inside leverage.'], ['Pressure', 'Sam fire to the strength on early downs. Tex up front on passing downs.'], ['Run fits', 'Mike fits the A gap, safety drops into the box vs 21 personnel.']].map(([k, v]) => `<div style="display:flex;gap:16px;padding:10px 0;border-top:1px solid var(--line)"><b style="flex:0 0 90px;color:var(--ink)">${k}</b><span>${v}</span></div>`).join('')}</div></section>`;
+};
+
+const inPkg = () => S.players.filter((p) => p.pos[S.pkg]);
+function conflicts() {
+  const kind = (r) => (r === 'strength' || r === 'weak' ? 'str' : r === 'field' || r === 'boundary' ? 'fld' : 'fix');
+  return [['ss', 'fs'], ['cbL', 'cbR']].map(([a, b]) => [P(a), P(b)]).filter(([a, b]) => {
+    const ka = kind(a.rule), kb = kind(b.rule);
+    return ka !== kb && ka !== 'fix' && kb !== 'fix' && !S.resolved[a.id + b.id + a.rule + b.rule];
+  }).map(([a, b]) => ({ a, b, key: a.id + b.id + a.rule + b.rule, word: (r) => (kind(r) === 'str' ? 'strength' : 'field and boundary') }));
+}
+function fieldHTML() {
+  if (!inPkg().some((p) => p.id === S.sel)) S.sel = 'mike';
+  const off = [[30, 60], [41, 72], [45.5, 72], [50, 72], [54.5, 72], [59, 72], [50, 34]].map(([x, y]) => `<div class="oc" style="left:${x}%;top:${y}px"></div>`).join('');
+  return `<div class="los"></div><div class="ftag" style="top:70px">Offense</div><div class="ftag" style="top:104px">Defense</div>${off}` +
+    inPkg().map((p) => `<button class="chip ${p.id === S.sel ? 'sel' : ''}" data-act="pick" data-id="${p.id}" style="left:${p.pos[S.pkg][0]}%;top:${p.pos[S.pkg][1]}px" aria-label="${esc(p.g)}: ${esc(p.ours)}" aria-pressed="${p.id === S.sel}"><span class="l">${esc(p.letter)}</span><span class="n">${esc(p.ours)}</span><span class="t">${TAG[p.rule]}</span></button>`).join('');
+}
+const conflictHTML = () => conflicts().map((c) => `<div class="warnbox"><p>The ${esc(c.a.ours)} goes by ${c.word(c.a.rule)}, the ${esc(c.b.ours)} by ${c.word(c.b.rule)}. When strength is into the boundary, both want the same side. Whose rule wins?</p>
+<button class="btn2 dark" data-act="resolve" data-k="${c.key}" data-w="${esc(c.b.ours)}">${esc(c.b.ours)} rule wins</button><button class="btn2" data-act="resolve" data-k="${c.key}" data-w="${esc(c.a.ours)}">${esc(c.a.ours)} rule wins</button></div>`).join('');
+const selMeta = () => { const p = P(S.sel); return `${SRC[p.s]} · in ${Object.keys(p.pos).map((k) => PKG[k]).join(', ')}`; };
+V['def-id'] = () => {
+  fieldHTML(); const p = P(S.sel);
+  return `<div class="label">Offense</div><h1>Defensive Identification</h1><p class="lede">How our staff names what a defense does. The app uses these names to read your explanations and to label every card.</p>
+<nav class="row" aria-label="Sections" style="gap:4px 26px;border-bottom:1px solid var(--line);margin:28px 0">${['Positions', 'Fronts & techniques', 'Coverages', 'Blitzes & stunts', 'Default depths'].map((t, i) => i ? `<button class="link" style="color:var(--muted);text-decoration:none;font-weight:500" data-act="soon">${t}</button>` : `<span style="padding:12px 0;font-weight:600;box-shadow:inset 0 -2px 0 var(--green)">${t}</span>`).join('')}</nav>
+<div class="row" style="gap:32px;align-items:flex-start"><section style="flex:999 1 620px;display:flex;flex-direction:column;gap:16px">
+<div class="row" style="align-items:center;justify-content:space-between;gap:12px"><p style="margin:0;flex:1 1 300px;color:var(--body);font-size:15px">Tap a player to rename him and set his rule. The letter prints on your cards; the tag shows which side he goes to.</p>
+<div class="seg" role="group" aria-label="Package">${Object.keys(PKG).map((k) => `<button data-act="pkg" data-k="${k}" aria-pressed="${S.pkg === k}">${PKG[k]}</button>`).join('')}</div></div>
+<div id="conf" style="display:flex;flex-direction:column;gap:10px">${conflictHTML()}</div>
+<div class="fieldbox"><div class="field" id="field">${fieldHTML()}</div></div>
+<div class="editor"><div style="flex:1 1 100%"><span class="serif" style="font-size:32px;line-height:1">${esc(p.g)}</span> <span class="label" id="meta" style="margin-left:10px">${selMeta()}</span></div>
+<div style="flex:2 1 200px"><label for="f-ours">We call him</label><input type="text" id="f-ours" data-f="ours" value="${esc(p.ours)}"></div>
+<div style="flex:0 1 110px"><label for="f-letter">Card letter</label><input type="text" id="f-letter" data-f="letter" maxlength="2" value="${esc(p.letter)}" style="text-align:center;font-family:'Barlow Condensed',serif;font-size:24px;padding:4px"></div>
+<div style="flex:2 1 260px"><label for="f-rule">Which side he plays</label><select id="f-rule" data-f="rule">${RULES.map((r) => `<option value="${r[0]}" ${p.rule === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select></div>
+<div style="flex:1 1 100%"><label for="f-note">Rule in your words <span style="font-weight:400;color:var(--muted)">— the app follows this when it reads your explanation</span></label><input type="text" id="f-note" data-f="note" value="${esc(p.note || '')}" placeholder="e.g. We always call the boundary safety the Free, no matter what."></div></div></section>
+<aside class="side" style="flex:1 1 270px"><section><div class="sect"><h2>Source documents</h2></div>
+<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>Defensive ID.pdf</b><div class="label">41 names filled in · 4 to look at</div></div>
+<div style="padding:12px 0 16px;border-bottom:1px solid var(--line)"><b>Defense install 2026.pptx</b><div class="label">Reading…</div></div>
+<label class="btn2" style="margin-top:14px;width:100%">Upload a document<input type="file" data-act="doc" style="display:none"></label></section>
+<section><div class="sect"><h2>Learned from your fixes</h2></div>
+<div id="learned">${learnedHTML()}</div></section></aside></div>`;
+};
+let LEARNED = [['“Chop” means Sam and Mike A-gap pressure.', 'From your Play 6 fix.'], ['“Star” is the nickel.', 'From your Play 11 fix.']];
+function learnedHTML() {
+  return LEARNED.length ? LEARNED.map(([t, s], i) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)"><span style="flex:1;font-size:15px">${t} <span class="label">${s}</span></span><button class="link" style="padding:0" data-act="unlearn" data-i="${i}" aria-label="Delete this">Delete</button></div>`).join('') + `<p class="label">Wrong? Delete it and it stops being used.</p>` : `<p class="label">Nothing learned yet. Fixes you make on cards show up here.</p>`;
+}
+
+const SEASON = [
+  ['Offseason', [['winter', 'Jan–Feb', 'Winter workouts'], ['spring', 'May', 'Spring camp'], ['summer', 'June–July', 'Summer workouts']]],
+  ['Preseason', [['fall', 'August', 'Fall camp']]],
+  ['Regular season', [['w7', 'Week 7', 'vs Eagles'], ['w8', 'Week 8', 'vs Rams'], ['w9', 'Week 9', 'vs Falcons'], ['w10', 'Week 10', 'vs Tigers']]]
+];
+const NOTE = {
+  winter: 'Offseason lifting and teaching. Get the scout team reading cards early.',
+  summer: 'Install the base offense and teach the scout team to read a card.', spring: 'Spring practices, day by day.',
+  fall: 'Fall camp, day by day, through the first game week.', w7: 'Finished week.', w8: 'Finished week.',
+  w9: 'This week’s cards only use what the app has learned about the Falcons.', w10: 'Next week. Nothing made yet.'
+};
+const KN = { scout: { label: 'Scout Cards', one: 'scout card', many: 'scout cards' }, install: { label: 'Installs', one: 'install play', many: 'install plays' } };
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const DAYNAME = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' };
+const isCamp = (w) => ['winter', 'summer', 'spring', 'fall'].includes(w);
+const dayLabel = (w, d) => (isCamp(w) ? 'Day ' + (DAYS.indexOf(d) + 1) : DAYNAME[d]);
+const per = (n, name) => ({ per: n, name });
+const DEF = {
+  offense: { mode: 'period', days: {
+    Mon: [per(1, 'Individual'), per(2, 'Inside Run'), per(3, 'Team')],
+    Tue: [per(1, 'Individual'), per(2, 'Inside Run'), per(3, '7 on 7'), per(4, 'Team')],
+    Wed: [per(1, 'Individual'), per(2, 'Inside Run'), per(3, 'Team'), per(4, '7 on 7'), per(5, 'Red Zone')],
+    Thu: [per(1, 'Walk-through'), per(2, 'Team')], Fri: [per(1, 'Walk-through')] } },
+  defense: { mode: 'period', days: {
+    Mon: [per(1, 'Individual'), per(2, 'Inside Run'), per(3, 'Team')],
+    Tue: [per(1, 'Individual'), per(2, 'Inside Run'), per(3, 'Pass Skelly'), per(4, 'Team')],
+    Wed: [per(1, 'Individual'), per(2, 'Pass Skelly'), per(3, 'Team'), per(4, 'Third Down')],
+    Thu: [per(1, 'Walk-through'), per(2, 'Team')], Fri: [per(1, 'Walk-through')] } },
+  special: { mode: 'one', days: {
+    Mon: [per(1, 'Punt')], Tue: [per(1, 'Kickoff'), per(2, 'Kick Return')], Wed: [per(1, 'Punt Return'), per(2, 'Field Goal')],
+    Thu: [per(1, 'All units')], Fri: [per(1, 'All units')] } }
+};
+const OV = {};
+const clone = (a) => a.map((p) => ({ ...p }));
+const okey = () => `${S.week}|${S.side}|${S.day}`;
+const periods = () => OV[okey()] || DEF[S.side].days[S.day];
+const cardCount = (side, w, d, p) => {
+  if (w === 'w10' || /individual|walk/i.test(p.name)) return 0;
+  if (side === 'offense' && w === 'w9' && d === 'Wed') return { 2: 6, 3: 10, 4: 8 }[p.per] || 0;
+  if (w === 'w9' && (d === 'Thu' || d === 'Fri')) return 0;
+  return ((p.per * 7 + d.length * 3 + p.name.length) % 7) + 4;
+};
+const installCount = (side, w, d, p) => {
+  if (w === 'w10' || /individual|walk/i.test(p.name) || d === 'Thu' || d === 'Fri') return 0;
+  return ((p.per * 5 + p.name.length + d.length) % 5) + 3;
+};
+const cnt = (p) => (S.kind === 'scout' ? cardCount : installCount)(S.side, S.week, S.day, p);
+Object.assign(S, { reports: { w9: ['Falcons defense breakdown.pdf'] }, kind: 'scout', schedLoaded: true, ctx: { kind: 'scout', side: 'offense', week: 'w9', day: 'Wed', per: null }, side: 'offense', day: 'Wed', folder: null, editWeek: false, dside: 'offense', dday: 'Wed' });
+
+/* shared period editor: ctx 'def' edits defaults, 'week' edits one week */
+function editorRows(list, ctx) {
+  return `<div style="display:flex;flex-direction:column">${list.map((p, i) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)">
+<label class="label" for="pn-${ctx}-${i}" style="width:20px">P</label><input type="text" id="pn-${ctx}-${i}" data-pf="per" data-ctx="${ctx}" data-i="${i}" value="${p.per}" inputmode="numeric" style="width:64px;text-align:center" aria-label="Period number">
+<input type="text" data-pf="name" data-ctx="${ctx}" data-i="${i}" value="${esc(p.name)}" aria-label="Period name" style="flex:1 1 180px;width:auto">
+<button class="btn2" data-act="pmove" data-ctx="${ctx}" data-i="${i}" data-d="-1" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button>
+<button class="btn2" data-act="pmove" data-ctx="${ctx}" data-i="${i}" data-d="1" aria-label="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button>
+<button class="btn2" data-act="pdel" data-ctx="${ctx}" data-i="${i}" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')}
+<div style="padding-top:12px"><button class="btn2" data-act="padd" data-ctx="${ctx}">+ Add period</button></div></div>`;
+}
+const listFor = (ctx) => {
+  if (ctx === 'def') return DEF[S.dside].days[S.dday];
+  if (!OV[okey()]) OV[okey()] = clone(DEF[S.side].days[S.day]);
+  return OV[okey()];
+};
+
+V.schedule = () => {
+  let cur;
+  const list = S.schedEdit ? SEASON.map(([g, items], gi) => `<div class="grp">${g}</div>` + items.map(([id, w, x], ii) => { if (id === S.week) cur = [w, x]; return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="label" style="flex:0 0 74px">${w}</span><input type="text" data-se="${gi}|${ii}" value="${esc(x)}" aria-label="${w}" style="flex:1"><button class="btn2" data-act="sdel" data-g="${gi}" data-i="${ii}" aria-label="Remove ${w}">✕</button></div>`; }).join('')).join('') +
+    `<div class="row" style="gap:10px;padding-top:14px"><button class="btn2" data-act="sadd">+ Add week</button><button class="btn" style="min-height:44px" data-act="sedit" data-v="0">Done</button></div>`
+  : SEASON.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, w, x]) => { if (id === S.week) cur = [w, x]; return `<button class="wk" data-act="week" data-k="${id}" aria-current="${id === S.week}"><span class="w">${w}</span><span class="x">${x}</span>${id === 'w9' ? '<span class="label" style="color:var(--green);font-weight:700">This week</span>' : ''}</button>`; }).join('')).join('') + `<button class="link" data-act="sedit" data-v="1" style="font-size:14px">Edit schedule</button>`;
+  if (!cur) { const f = SEASON.flatMap((g) => g[1])[0]; if (f) { S.week = f[0]; return V.schedule(); } cur = ['', 'No weeks yet']; }
+  const mode = DEF[S.side].mode, ps = periods(), dl = dayLabel(S.week, S.day);
+  let body;
+  if (S.folder !== null) {
+    const p = mode === 'one' ? { per: 0, name: 'All ' + KN[S.kind].many } : ps.find((x) => x.per === S.folder) || ps[0];
+    const n = mode === 'one' ? ps.reduce((t, x) => t + cnt(x), 0) : cnt(p);
+    const sample = S.kind === 'scout' && S.side === 'offense' && S.week === 'w9' && S.day === 'Wed' ? S.plays.map((q, i) => ({ q, i })).filter(({ q }) => mode === 'one' || q.per === p.per) : [];
+    body = `<div class="row" style="align-items:center;gap:10px"><button class="link" data-act="folder" data-p="" style="padding:8px 0">← ${dl}</button><span class="label">/</span><b>${mode === 'one' ? p.name : `P${p.per} · ${esc(p.name)}`}</b></div>
+<div class="row" style="justify-content:space-between;align-items:center"><h3 class="serif" style="font-size:34px;margin:0">${n} ${n === 1 ? KN[S.kind].one : KN[S.kind].many}</h3><div class="row" style="align-items:center;gap:12px"><button class="btn" data-act="upload" data-kind="${S.kind}" data-side="${S.side}" data-per="${p.per}">Upload video</button><button class="btn2" data-act="upload" data-kind="${S.kind}" data-side="${S.side}" data-per="${p.per}">${S.kind === 'scout' ? 'Add a script' : 'Add install sheet'}</button></div></div>
+${sample.length ? `<div class="stack">${sample.map(({ q, i }) => `<button data-act="openCard" data-i="${i}" style="border:0;padding:0;background:none;text-align:left;cursor:pointer"><div class="mini">${card(q, { bw: false })}</div><div style="font-size:14px;margin-top:6px"><b>${q.num}</b> · ${esc(q.play)}</div></button>`).join('')}</div>${n > sample.length ? `<p class="label">+ ${n - sample.length} more cards</p>` : ''}` : n ? `<div class="panel"><p style="margin:0;color:var(--body)">${n} ${KN[S.kind].many} in this period.</p>${S.kind === 'scout' ? '<a href="#review">Review these cards</a>' : '<button class="link" data-act="new">Open the install</button>'}</div>` : `<div class="panel"><p style="margin:0;color:var(--body)">Nothing here yet. Upload a video to get started.</p></div>`}`;
+  } else if (S.editWeek) {
+    body = `<div class="warnbox"><p>Changing ${dl}’s ${SIDE[S.side].toLowerCase()} periods for <b>${cur[0]} only</b>. Your defaults stay the same.</p></div>
+${editorRows(listFor('week'), 'week')}
+<div class="row" style="align-items:center"><button class="btn" data-act="editWeek" data-v="0">Done</button><button class="link" data-act="resetWeek">Reset to defaults</button></div>`;
+  } else if (mode === 'one') {
+    const n = ps.reduce((t, x) => t + cnt(x), 0);
+    body = `<div class="folders"><button class="folder" data-act="folder" data-p="0"><span class="fp">${dl}</span><span class="fn">All ${KN[S.kind].many}</span><span class="fc">${n || 'Nothing yet'}</span></button></div>
+<p class="label">${SIDE[S.side]} keeps everything for the day in one folder. Change that in <a href="#${S.side}-defaults">Practice Defaults</a>.</p>`;
+  } else {
+    body = `<div class="folders">${ps.map((p) => { const n = cnt(p); return `<button class="folder" data-act="folder" data-p="${p.per}"><span class="fp">P${p.per}</span><span class="fn">${esc(p.name)}</span><span class="fc">${n ? n + ' ' + (n === 1 ? KN[S.kind].one : KN[S.kind].many) : 'Nothing yet'}</span></button>`; }).join('')}</div>
+<div class="row" style="align-items:center;justify-content:space-between"><span class="label">${OV[okey()] ? `Changed for ${cur[0]} only.` : `From your ${SIDE[S.side].toLowerCase()} defaults.`}</span><div class="row" style="gap:16px;align-items:center"><button class="link" data-act="editWeek" data-v="1">Edit this week's periods</button><a href="#${S.side}-defaults">Defaults</a></div></div>`;
+  }
+  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="label">Schedule</div><h1>The 2026 season</h1></div>${S.schedLoaded ? '' : '<label class="btn2">Upload schedule<input type="file" data-act="sched" style="display:none"></label>'}</div>
+<div class="row" style="gap:40px;align-items:flex-start;margin-top:30px"><nav aria-label="Season" style="flex:1 1 260px">${list}</nav>
+<section style="flex:999 1 560px;display:flex;flex-direction:column;gap:20px"><div><div class="label" style="font-size:15px">${cur[0]}</div><h2 class="serif" style="font-size:46px;line-height:1;margin:4px 0 0">${cur[1]}</h2><p style="color:var(--body);margin:8px 0 0">${NOTE[S.week] || 'Nothing made yet.'}</p></div>
+${S.week === 'w9' && answered() < 3 ? `<div class="warnbox"><p><b>${3 - answered()} question${3 - answered() > 1 ? 's' : ''}</b> about Wednesday's offense scout cards.</p><a class="btn2" href="#questions">Answer</a></div>` : ''}
+<div class="days" role="tablist" aria-label="Days">${DAYS.map((d) => `<button role="tab" data-act="day" data-d="${d}" aria-selected="${S.day === d}">${isCamp(S.week) ? 'Day ' + (DAYS.indexOf(d) + 1) : d}</button>`).join('')}</div>
+<div class="row" style="align-items:center;justify-content:space-between;gap:12px"><div class="seg" role="group" aria-label="Scout cards or installs">${Object.keys(KN).map((k) => `<button data-act="skind" data-k="${k}" aria-pressed="${S.kind === k}">${KN[k].label}</button>`).join('')}</div><div class="seg" role="group" aria-label="Side">${Object.keys(SIDE).map((k) => `<button data-act="side" data-k="${k}" aria-pressed="${S.side === k}">${SIDE[k]}</button>`).join('')}</div></div>
+<h3 class="serif" style="font-size:30px;margin:0">${dl} · ${SIDE[S.side]} ${KN[S.kind].label}</h3>
+${body}
+${!isCamp(S.week) && S.folder === null && !S.editWeek ? (() => {
+  const opp = cur[1].replace(/^vs /, ''), reps = S.reports[S.week] || [], has = S.week === 'w9';
+  const rows = S.side === 'defense' ? [['Base', '11 personnel, trips to the field.'], ['Run game', 'Inside zone and power from the gun.'], ['Pass game', 'Sail and mesh on third down.']] : [['Base', 'Over front, Cover 3 sky. Corners at 7, inside leverage.'], ['Pressure', 'Sam fire to the strength on early downs.'], ['Run fits', 'Mike fits the A gap.']];
+  return `<div class="later-band" style="margin-top:18px"><div style="flex:1 1 220px"><div class="label">${has ? 'Built from your scout report and this week’s cards' : 'Scouting'}</div><div class="serif" style="font-size:28px;line-height:1.05;margin-top:6px">How the ${esc(opp)} play ${S.side === 'defense' ? 'offense' : 'defense'}</div></div>
+<div style="flex:2 1 380px">${has ? rows.map(([k, v]) => `<div style="display:flex;gap:16px;padding:9px 0;border-top:1px solid #3A4049;color:#D5DBE1"><b style="flex:0 0 90px;color:#fff">${k}</b><span>${v}</span></div>`).join('') : `<p style="margin:0;color:#D5DBE1">Nothing yet. Upload a scout report and GA Draw learns how the ${esc(opp)} line up before you make a single card.</p>`}</div>
+<div style="flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-top:14px;border-top:1px solid #3A4049">
+<label class="btn2" style="border-color:#fff;color:#fff">Upload scout report<input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,image/*" multiple data-act="report" style="display:none"></label>
+${reps.length ? reps.map((r) => `<span style="font-size:14px;color:#D5DBE1">✓ ${esc(r)}</span>`).join('') : '<span style="font-size:14px;color:#B8C0C9">PDF, Word, PowerPoint, Excel or photos of a printed report.</span>'}</div></div>`;
+})() : ''}</section></div>`;
+};
+
+const defaultsView = (side) => () => {
+  S.dside = side; const d = DEF[side];
+  return `<div class="label">${SIDE[side]} · Practice Defaults</div><h1>Practice Defaults</h1><p class="lede">Set your periods for each day once. Every week starts from these, and you can change any single week from the Schedule.</p>
+<section style="margin-top:32px;display:flex;flex-direction:column;gap:14px"><div class="sect"><h2>How should scout cards be organized?</h2></div>
+<div class="seg" role="group" aria-label="Organize cards"><button data-act="mode" data-v="period" aria-pressed="${d.mode === 'period'}">A folder for each period</button><button data-act="mode" data-v="one" aria-pressed="${d.mode === 'one'}">One folder for the whole day</button></div>
+<p class="label" style="margin:0">${d.mode === 'period' ? 'On the Schedule, each day opens into its periods: Inside Run, Team and so on.' : 'On the Schedule, each day opens straight to all of its scout cards. Periods still print on the cards.'}</p></section>
+<section style="margin-top:32px"><div class="sect"><h2>Periods by day</h2></div>
+<div class="days" role="tablist" aria-label="Days" style="margin:16px 0 6px">${DAYS.map((x) => `<button role="tab" data-act="dday" data-d="${x}" aria-selected="${S.dday === x}">${DAYNAME[x]}</button>`).join('')}</div>
+${editorRows(d.days[S.dday], 'def')}</section>`;
+};
+V['offense-defaults'] = defaultsView('offense');
+V['defense-defaults'] = defaultsView('defense');
+V['special-defaults'] = defaultsView('special');
+/* ---------- templates ---------- */
+const TPLS = {
+  scout: [
+    { id: 'staff', name: 'Our staff card', d: 'From Scout card template.vsdx. Header: Play #, Period, Play, Defense, Hash.', mine: true },
+    { id: 'standard', name: 'GA Draw standard', d: 'One card per letter page, landscape.' },
+    { id: 'half', name: 'Half page', d: 'Two cards per sheet. Good for clipboards.' },
+    { id: 'big', name: 'Big print', d: 'Extra-large letters for reading from a few yards away.' }
+  ],
+  install: [
+    { id: 'staffi', name: 'Our install sheet', d: 'From Fall camp pass install.pdf.', mine: true },
+    { id: 'page', name: 'Install page', d: 'One play per page with coaching points under it.' },
+    { id: 'deck', name: 'Slide deck', d: '16:9 slides for the meeting room projector.' },
+    { id: 'two', name: 'Two-up', d: 'Two plays per page for player binders.' }
+  ]
+};
+S.tpl = { offense: { scout: 'staff', install: 'staffi' }, defense: { scout: 'standard', install: 'page' }, special: { scout: 'half', install: 'deck' } };
+S.tkind = 'scout';
+const tplName = (side, kind) => TPLS[kind].find((t) => t.id === S.tpl[side][kind]).name;
+function thumb(kind, id) {
+  const field = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#16191D" stroke-width="1.5"/><g fill="none" stroke="#16191D" stroke-width="1.2">${[0.3, 0.4, 0.5, 0.6, 0.7].map((f) => `<circle cx="${x + w * f}" cy="${y + h * 0.4}" r="${h * 0.05}"/>`).join('')}</g><g fill="#C2410C" font-size="${h * 0.14}" font-weight="700" text-anchor="middle" font-family="Barlow,Arial">${[0.35, 0.45, 0.55, 0.65].map((f, i) => `<text x="${x + w * f}" y="${y + h * 0.62}">${'ETNM'[i]}</text>`).join('')}</g>`;
+  const headr = (x, y, w, n) => Array.from({ length: n }, (_, i) => `<rect x="${x + (w / n) * i}" y="${y}" width="${w / n}" height="12" fill="${i === n - 1 ? '#16191D' : '#fff'}" stroke="#16191D" stroke-width="1.2"/>`).join('');
+  const lines = (x, y, w, n) => Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * 8}" width="${w * (i % 2 ? 0.7 : 0.9)}" height="3" rx="1.5" fill="#9AA3AE"/>`).join('');
+  let inner;
+  if (kind === 'scout') {
+    if (id === 'half') inner = headr(14, 8, 132, 5) + field(14, 22, 132, 36) + headr(14, 64, 132, 5) + field(14, 78, 132, 34);
+    else if (id === 'big') inner = headr(10, 10, 140, 3) + field(10, 26, 140, 84).replace(/font-size="[\d.]+"/, 'font-size="20"');
+    else inner = headr(10, 10, 140, 5) + field(10, 26, 140, 70) + lines(12, 102, 136, 2);
+  } else if (id === 'deck') inner = `<rect x="6" y="20" width="148" height="84" fill="#16191D"/>` + field(14, 30, 86, 64) + lines(106, 36, 44, 5).replace(/#9AA3AE/g, '#cfd5db');
+  else if (id === 'two') inner = field(14, 8, 132, 44) + lines(16, 56, 128, 1) + field(14, 66, 132, 44) + lines(16, 114, 128, 0);
+  else inner = `<rect x="14" y="8" width="70" height="8" fill="#16191D"/>` + field(14, 22, 132, 60) + lines(16, 90, 128, 3);
+  return `<svg viewBox="0 0 160 124" width="100%" height="100%" aria-hidden="true"><rect width="160" height="124" fill="#E3E6EA"/>${inner}</svg>`;
+}
+const templatesView = (side) => () => {
+  const k = S.tkind, cur = S.tpl[side][k], t = TPLS[k].find((x) => x.id === cur);
+  const sample = S.plays[6];
+  const preview = k === 'scout' ? `<div class="cardwrap">${card(sample, { bw: false })}</div>`
+    : `<div class="cardwrap" style="padding:20px;color:#15181C"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-bottom:3px solid #15181C;padding-bottom:8px"><b style="font-family:'Barlow Condensed',sans-serif;font-size:28px;text-transform:uppercase">Roy Off · 11 Bang</b><span style="font-size:14px">Install 3 · Week 9 vs Falcons</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:14px"><div style="flex:2 1 320px">${card(sample, { bw: false })}</div><div style="flex:1 1 200px;font-size:15px;line-height:1.5"><b>Coaching points</b><ul style="margin:6px 0 0;padding-left:18px"><li>Y: on the hip of the tackle, read the 5 tech.</li><li>H: sit at 6 yards versus zone.</li><li>QB: eyes to the flat first.</li></ul></div></div></div>`;
+  return `<div class="label">${SIDE[side]} · Templates</div><h1>Templates</h1><p class="lede">Pick the layout GA Draw uses when it makes your ${SIDE[side].toLowerCase()} scout cards and installs. Upload your own and every card comes out looking like yours.</p>
+<div class="row" style="align-items:center;justify-content:space-between;margin-top:26px"><div class="seg" role="group" aria-label="Template type"><button data-act="tkind" data-k="scout" aria-pressed="${k === 'scout'}">Scout cards</button><button data-act="tkind" data-k="install" aria-pressed="${k === 'install'}">Installs</button></div>
+<label class="btn2">Upload your own template<input type="file" accept=".vsdx,.pptx,.potx,.pdf" data-act="tplup" style="display:none"></label></div>
+<div class="tpls" style="margin-top:20px">${TPLS[k].map((x) => `<button class="tpl" data-act="tpl" data-side="${side}" data-id="${x.id}" aria-pressed="${x.id === cur}"><span class="tim">${thumb(k, x.id)}</span><b>${x.name}${x.id === cur ? ' <span class="tag">In use</span>' : ''}</b><span>${x.d}</span></button>`).join('')}</div>
+<section style="margin-top:36px"><div class="sect"><h2>Preview · ${t.name}</h2><span class="label">Sample: Play 7, Roy 11 Bang</span></div><div style="margin-top:16px;max-width:860px">${preview}</div></section>`;
+};
+V['offense-templates'] = templatesView('offense');
+V['defense-templates'] = templatesView('defense');
+V['special-templates'] = templatesView('special');
+/* ---------- library ---------- */
+S.q = ''; S.lkind = 'all';
+const WKS = ['Week 7 vs Eagles', 'Week 8 vs Rams', 'Week 9 vs Falcons', 'Fall camp'];
+const LIBITEMS = S.plays.map((p, i) => ({ i, kind: 'scout', p, where: `${WKS[i % 4]} · ${['Tue', 'Wed', 'Thu'][i % 3]} · P${p.per}` }))
+  .concat([['Roy Off 11 Bang', 'Install 3'], ['Rock 63 Sail', 'Install 5'], ['Lead 22 Power', 'Install 1']].map(([t, n], j) => ({ kind: 'install', t, where: `${WKS[(j + 2) % 4]} · Mon · ${n}` })));
+function libResults() {
+  const q = S.q.toLowerCase().trim();
+  const r = LIBITEMS.filter((x) => (S.lkind === 'all' || x.kind === S.lkind) && (!q || (x.kind === 'scout' ? `${x.p.play} ${x.p.def}` : x.t).toLowerCase().includes(q) || x.where.toLowerCase().includes(q)));
+  return r.length ? `<div class="stack">${r.map((x) => x.kind === 'scout'
+    ? `<button data-act="openCard" data-i="${x.i}" style="border:0;padding:0;background:none;text-align:left;cursor:pointer"><div class="mini">${card(x.p, { bw: false })}</div><div style="font-size:14px;margin-top:6px"><b>${esc(x.p.play)}</b><br><span class="label">${esc(x.p.def)}</span><br><span class="label">${x.where}</span></div></button>`
+    : `<button data-act="new" style="border:0;padding:0;background:none;text-align:left;cursor:pointer"><div class="mini" style="aspect-ratio:160/124">${thumb('install', 'page')}</div><div style="font-size:14px;margin-top:6px"><b>${esc(x.t)}</b> <span class="tag">Install</span><br><span class="label">${x.where}</span></div></button>`).join('')}</div>`
+    : `<p style="color:var(--body)">Nothing matches “${esc(S.q)}”. Try a play name, a front or a week.</p>`;
+}
+const libraryView = (side) => () => `<div class="label">${SIDE[side]} · Library</div><h1>Library</h1><p class="lede">Every ${SIDE[side].toLowerCase()} scout card and install you've made, from every week. Search by play, front, coverage or opponent.</p>
+<div class="row" style="align-items:center;margin-top:26px;gap:14px"><input type="text" data-act="libq" value="${esc(S.q)}" placeholder="Search: Sam Fire, Cover 3, Falcons…" aria-label="Search the library" style="flex:1 1 320px">
+<div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['scout', 'Scout cards'], ['install', 'Installs']].map(([k, l]) => `<button data-act="lkind" data-k="${k}" aria-pressed="${S.lkind === k}">${l}</button>`).join('')}</div></div>
+<div id="libres" style="margin-top:22px">${libResults()}</div>`;
+V['offense-library'] = libraryView('offense');
+V['defense-library'] = libraryView('defense');
+V['special-library'] = libraryView('special');
+
+
+
+const BOARD = '<svg viewBox="0 0 120 90" width="100%" height="100%" aria-hidden="true"><rect width="120" height="90" fill="#F4F4F2"/><g fill="none" stroke="#2B4C9B" stroke-width="2"><circle cx="40" cy="30" r="4"/><circle cx="52" cy="30" r="4"/><circle cx="64" cy="30" r="4"/><circle cx="76" cy="30" r="4"/><circle cx="88" cy="30" r="4"/><path d="M20 30 L20 70M100 30 L80 60"/></g><g stroke="#C0392B" stroke-width="2.4" font-size="11" fill="#C0392B" font-family="Arial" font-weight="700"><text x="46" y="50">E</text><text x="60" y="50">T</text><text x="72" y="50">N</text><text x="62" y="68">M</text></g></svg>';
+V['new-script'] = () => {
+  const c = S.ctx, scout = c.kind === 'scout';
+  const pp = c.per != null ? (OV[`${c.week}|${c.side}|${c.day}`] || DEF[c.side].days[c.day]).find((x) => x.per === c.per) : null;
+  const wk = SEASON.flatMap((g) => g[1]).find((w) => w[0] === c.week);
+  const where = [SIDE[c.side], `${wk[1]} ${wk[2]}`, dayLabel(c.week, c.day), pp ? `P${pp.per} ${pp.name}` : null].filter(Boolean).join(' · ');
+  return `<a href="#schedule">← Schedule</a><h1>Upload <i>video</i></h1><p class="lede">Film the whiteboard, describe the plays the way you'd tell your staff, and GA Draw makes the ${scout ? 'scout cards' : 'install'}.</p>
+<div class="row" style="align-items:center;justify-content:space-between;gap:14px;margin-top:22px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px">
+<div><div class="label">Goes to</div><b>${esc(where)}</b> <a href="#schedule" style="margin-left:8px;font-size:14px">Change</a>
+<div class="label" style="margin-top:4px">Template: <b style="color:var(--ink)">${tplName(c.side, c.kind)}</b> <a href="#${c.side}-templates" style="margin-left:6px">Change</a></div></div>
+<div class="seg" role="group" aria-label="What to make"><button data-act="kind" data-k="scout" aria-pressed="${scout}">Scout cards</button><button data-act="kind" data-k="install" aria-pressed="${!scout}">Install</button></div></div>
+<div class="row" style="gap:40px;align-items:flex-start;margin-top:32px"><section style="flex:1.2 1 440px;display:flex;flex-direction:column;gap:16px"><div class="sect"><h2 class="big">1 · The video</h2></div>
+<label class="drop"><input type="file" accept="video/*,image/*" multiple data-act="files">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3"/></svg>
+<b>Drop your whiteboard video here</b><span>or tap to choose a file. Board photos work too.</span></label>
+<div class="thumbs"><div class="th"><div class="im" style="background:#16191D;color:#fff">${BOARD}</div>whiteboard_wed.mov · 4:12</div>${S.files.map((f) => `<div class="th"><div class="im">${f.img ? `<img src="${f.url}" alt="">` : `<video src="${f.url}" muted></video>`}</div>${esc(f.name)}</div>`).join('')}</div>
+<p class="label" style="margin:0">Tip: say the play number before you draw each play. That's how each play lands on the right ${scout ? 'card' : 'slide'}.</p></section>
+<section style="flex:1 1 400px;display:flex;flex-direction:column;gap:14px"><div class="sect"><h2 class="big">2 · Describe it</h2></div>
+<div style="display:flex;align-items:center;gap:18px"><button class="mic" data-act="mic" aria-label="Hold to talk" style="color:var(--ongreen)">${MIC}</button><div><b style="font-size:18px">Hold to talk</b><div style="color:var(--body);font-size:15px">Or let GA Draw use the audio from your video.</div></div></div>
+<div class="clip"><b>From the video · 4:12</b> <i>“Period 3, play 7, Roy 11 Bang versus Over, Cover 3, Sam fire, tackle goes first on the tex. Corners at 7, inside leverage…”</i></div>
+<label for="typed" style="font-weight:600;padding-top:8px;border-top:1px solid var(--line)">Or type it</label><textarea id="typed" rows="4" placeholder="${scout ? 'Play 8: same as 7 but Will fires instead of Sam.' : 'Roy 11 Bang: Y off, read the 5 tech, H sits at 6 yards…'}"></textarea></section></div>
+${scout ? `<section style="margin-top:40px"><div class="sect"><h2 class="big">3 · Practice script <span class="label" style="font-family:Barlow;text-transform:none;font-size:15px">optional, it double-checks the order</span></h2><label style="color:var(--green);font-weight:600;cursor:pointer;padding:10px 0">Paste or upload script<input type="file" data-act="script" style="display:none"></label></div>
+<div style="overflow-x:auto"><div style="min-width:520px"><div class="grid5 h"><div>Per</div><div>Play</div><div>Play call</div><div>Defense</div><div>Hash</div></div>
+${S.plays.slice(6, 9).map((p) => `<div class="grid5"><div>${p.per}</div><div>${p.num}</div><div>${p.play}</div><div>${p.def.replace(/ · /g, ' ')}</div><div>${p.spot}</div></div>`).join('')}<div class="grid5" style="color:var(--muted);display:block">+ 21 more rows</div></div></div></section>` : `<section style="margin-top:40px"><div class="sect"><h2 class="big">3 · Install sheet <span class="label" style="font-family:Barlow;text-transform:none;font-size:15px">optional, it keeps the plays in your order and names</span></h2><label style="color:var(--green);font-weight:600;cursor:pointer;padding:10px 0">Paste or upload install sheet<input type="file" data-act="script" style="display:none"></label></div>
+<div style="overflow-x:auto"><div style="min-width:520px"><div class="grid4 h"><div>#</div><div>Formation</div><div>Play</div><div>Coaching point</div></div>
+${[['1', 'Roy Off', '11 Bang', 'Y reads the 5 tech. H sits at 6.'], ['2', 'Rich', '11 Bang', 'Same play, set to the hash.'], ['3', 'Rock', '63 Sail', 'Flat must get to 6 yards by the sideline.']].map((r) => `<div class="grid4">${r.map((x) => `<div>${x}</div>`).join('')}</div>`).join('')}<div class="grid4" style="color:var(--muted);display:block">+ 11 more plays</div></div></div></section>`}
+<div class="row" style="justify-content:flex-end;align-items:center;margin-top:28px"><span class="label">${1 + S.files.length} file${S.files.length ? 's' : ''} · audio from video · ${scout ? '24-play script' : '14-play install sheet'}</span><button class="btn" data-act="build">Create ${scout ? 'scout cards' : 'install'}</button></div>`;
+};
+V.questions = () => {
+  const n = answered();
+  return `<div style="max-width:800px;margin:0 auto;display:flex;flex-direction:column;gap:28px"><div><div style="color:var(--green);font-weight:600">24 cards built · ${21 + n} ready to print</div>
+<h1>${n === 3 ? 'All set. <i>Nothing left to ask.</i>' : `${['Three', 'Two', 'One'][n]} thing${n === 2 ? '' : 's'} I couldn't <i>figure out</i>`}</h1><p class="lede">Tap an answer, say it, or skip and fix it on the card.</p></div>
+${QS.map((q, qi) => `<section class="q"><div><span class="serif" style="font-size:32px;line-height:1">Play ${q.play}</span> <span class="label" style="margin-left:10px">${q.call}</span></div>
+<div style="font-size:20px;font-weight:600">${q.ask}</div><div style="color:var(--body);font-style:italic">You said ${q.heard}</div>
+<div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="ans" data-q="${qi}" data-o="${oi}" aria-pressed="${S.answers[qi] === oi}">${o}</button>`).join('')}<button class="opt" data-act="mic" style="display:flex;align-items:center;gap:6px">Say it</button></div></section>`).join('')}
+<div class="row" style="justify-content:space-between;align-items:center;padding-top:20px;border-top:1px solid var(--line)"><a href="#review">Skip, I'll fix them on the cards</a><a class="btn" href="#review">Review cards</a></div></div>`;
+};
+
+V.review = () => {
+  const p = S.plays[S.idx];
+  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><a href="#schedule">← Schedule</a><h1 style="font-size:clamp(36px,4.6vw,52px)">Wednesday · <i>24 cards</i></h1></div><a class="btn" href="#export">Print or export</a></div>
+<div class="rv" style="margin-top:24px"><nav class="pls" aria-label="Cards in script order"><div class="sect"><h2>Script order</h2></div>
+${S.plays.map((q, i) => `<button class="pb" data-act="play" data-i="${i}" aria-current="${i === S.idx}"><span class="p">P${q.per}</span><span class="k">${q.num}</span><span class="c">${esc(q.play)}</span>${q.w.length ? '<span class="dot" role="img" aria-label="Has a warning"></span>' : ''}</button>`).join('')}
+<p class="label">+ 14 more cards</p></nav>
+<section style="flex:999 1 600px;display:flex;flex-direction:column;gap:14px">
+<div class="row" style="align-items:center;gap:14px"><span class="label">Ball</span><div class="seg" role="group" aria-label="Ball spot">${['L', 'LM', 'M', 'RM', 'R'].map((s) => `<button data-act="spot" data-s="${s}" aria-pressed="${p.spot === s}">${s}</button>`).join('')}</div>
+<div class="seg" role="group" aria-label="Ink"><button data-act="bw" data-v="0" aria-pressed="${!S.bw}">Color</button><button data-act="bw" data-v="1" aria-pressed="${S.bw}">B&amp;W</button></div>
+<div style="margin-left:auto;display:flex;gap:6px"><button class="btn2" data-act="step" data-d="-1" aria-label="Previous card">‹</button><button class="btn2" data-act="step" data-d="1" aria-label="Next card">›</button></div></div>
+<div class="cardwrap">${card(p, { bw: S.bw })}</div>
+<form class="fixbar" data-act="fix"><button type="button" class="mic" data-act="mic" aria-label="Say a fix" style="color:var(--ongreen)">${MIC}</button><label for="fix" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Describe a fix</label><input type="text" id="fix" placeholder="Type a fix: “Will to a 30, play Cover 1”"><button class="btn2" type="submit">Apply</button></form>
+${(p.fixes || []).map((f) => `<div class="label">Noted on this card: “${esc(f)}”. In the real app the card redraws.</div>`).join('')}</section>
+<aside class="side"><section><div class="sect"><h2>Check these</h2></div>
+${p.w.length ? p.w.map((w, wi) => `<div class="warnbox" style="margin-top:12px;flex-direction:column;align-items:stretch"><p>${w}</p><div style="display:flex;gap:8px"><button class="btn2 dark" style="flex:1" data-act="warn" data-wi="${wi}" data-r="fix">Fix it</button><button class="btn2" style="flex:1" data-act="warn" data-wi="${wi}" data-r="ok">It's right</button></div></div>`).join('') : '<p style="color:var(--body)">Nothing to check on this card.</p>'}</section>
+<section><div class="sect"><h2>What I heard</h2></div><p style="color:var(--body);font-style:italic">${p.heard}</p><button class="link" data-act="mic">Play the clip</button></section></aside></div>`;
+};
+
+V.export = () => `<a href="#review">← Back to the cards</a><h1>Print Wednesday's <i>script</i></h1><p class="lede">24 cards · Periods 2–5 · in script order</p>
+<div class="row" style="gap:48px;align-items:flex-start;margin-top:32px"><section style="flex:1 1 360px;display:flex;flex-direction:column;gap:26px">
+<fieldset style="border:0;margin:0;padding:0"><legend class="sect" style="width:100%"><h2>File</h2></legend><p class="label" style="margin:10px 0 0">Template: <b style="color:var(--ink)">${tplName('offense', 'scout')}</b> <a href="#offense-templates" style="margin-left:6px">Change</a></p>
+${[['pptx', 'PowerPoint', 'Every player and line is its own shape you can move.'], ['pdf', 'PDF', 'Just print it. Not editable.'], ['vsdx', 'Visio', 'Built on your RT HASH and L HASH template pages.']].map(([k, t, d]) => `<label class="radio"><input type="radio" name="fmt" value="${k}" data-act="fmt" ${S.fmt === k ? 'checked' : ''}><span><b style="font-size:17px">${t}</b><br><span style="color:var(--body);font-size:15px">${d}</span></span></label>`).join('')}</fieldset>
+<div class="row" style="gap:32px"><fieldset style="flex:1 1 150px;border:0;margin:0;padding:0"><legend class="sect" style="width:100%"><h2>Ink</h2></legend><div class="seg" style="margin-top:10px"><button data-act="ink" data-v="color" aria-pressed="${S.ink === 'color'}">Color</button><button data-act="ink" data-v="bw" aria-pressed="${S.ink === 'bw'}">Black &amp; white</button></div></fieldset>
+<fieldset style="flex:1 1 150px;border:0;margin:0;padding:0"><legend class="sect" style="width:100%"><h2>Per page</h2></legend><div class="seg" style="margin-top:10px"><button data-act="per" data-v="1" aria-pressed="${S.per === '1'}">1 card</button><button data-act="per" data-v="2" aria-pressed="${S.per === '2'}">2 cards</button></div></fieldset></div>
+<div class="row" style="align-items:center"><button class="btn" data-act="download">Download ${{ pptx: 'PowerPoint', pdf: 'PDF', vsdx: 'Visio' }[S.fmt]}</button><button class="link" data-act="print">Print now</button></div></section>
+<section style="flex:999 1 480px"><div class="sect"><h2>The stack, top to bottom</h2></div><div class="stack" style="margin-top:16px">
+${S.plays.map((p) => `<div><div class="mini">${card(p, { bw: S.ink === 'bw' })}</div><div style="font-size:14px;margin-top:6px"><b>${p.num}</b> <span class="label">· P${p.per} ·</span> ${esc(p.play)}</div></div>`).join('')}</div><p class="label">+ 14 more cards</p></section></div>`;
+
+/* ---------- the other sections ---------- */
+const SIDE = { offense: 'Offense', defense: 'Defense', special: 'Special Teams' };
+const head = (side, title, lede, btn, kind) => `<section class="row" style="align-items:flex-end;justify-content:space-between;gap:28px"><div style="flex:1 1 520px"><div class="label">${SIDE[side]} · ${title}</div><h1>${title}</h1><p class="lede">${lede}</p></div>${kind ? `<button class="btn" data-act="upload" data-kind="${kind}" data-side="${side}">Upload video</button>` : btn ? `<button class="btn" data-act="new">${btn}</button>` : ''}</section>`;
+const lines = (rows) => rows.map(([day, what, st, cls]) => `<div class="line"><div class="day">${day}</div><div class="what">${what}</div><div class="st ${cls || ''}">${cls === 'warn' ? '<span class="dot"></span>' : ''}${st}</div><button class="btn2" data-act="new">Open</button></div>`).join('');
+const installs = (side, lede, rows) => () => head(side, 'Installs', lede, null, 'install') + `<section style="margin-top:44px"><div class="sect"><h2>Week 9 vs Falcons</h2><a href="#schedule">See the full schedule</a></div>${lines(rows)}</section>`;
+const scouts = (side, lede, rows) => () => head(side, 'Scout Cards', lede, null, 'scout') + `<section style="margin-top:44px"><div class="sect"><h2>This week's scripts</h2><a href="#schedule">See the full schedule</a></div>${lines(rows)}</section>`;
+const book = (side, lede, cats, title) => () => head(side, title || 'Our Playbook', lede, 'Upload playbook') + `<section style="margin-top:44px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">${cats.map(([t, n, ex]) => `<div class="panel"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 class="serif" style="font-size:30px;margin:0">${t}</h3><span class="label">${n}</span></div><p style="color:var(--body);margin:10px 0 0">${ex}</p><button class="link" data-act="new">Open</button></div>`).join('')}</section>`;
+V['offense-installs'] = installs('offense', 'Teach our plays to our players with the same drawings and names as the cards.', [['Monday', 'Game plan runs · 8 plays', 'Shared with players'], ['Tuesday', 'Game plan passes · 6 plays', 'Draft'], ['Thursday', 'Red zone · 5 plays', 'Not started']]);
+V['defense-installs'] = installs('defense', 'Teach our fronts, coverages and pressures to our players.', [['Monday', 'Base vs 11 personnel · 5 calls', 'Shared with players'], ['Tuesday', 'Pressure package · 4 calls', '2 questions for you', 'warn'], ['Wednesday', 'Third down · 3 calls', 'Not started']]);
+V['special-installs'] = installs('special', 'Teach each unit its alignment and assignments.', [['Monday', 'Punt and punt return', 'Shared with players'], ['Tuesday', 'Kickoff and kick return', 'Draft'], ['Wednesday', 'Field goal and block', 'Not started']]);
+V['defense-scout-cards'] = scouts('defense', 'Show our defense the offense it will see: the Falcons’ formations, motions and plays.', [['Tuesday', 'Periods 4–7 · 20 cards', 'Printed Tuesday, 6:35 a.m.'], ['Wednesday', 'Periods 3–6 · 18 cards', '1 question for you', 'warn'], ['Thursday', 'Walk-through', 'Not started']]);
+V['special-scout-cards'] = scouts('special', 'Show each unit the look it will see from the Falcons.', [['Tuesday', 'Punt return looks · 4 cards', 'Printed'], ['Wednesday', 'Kickoff return looks · 6 cards', 'Ready to review', 'ok'], ['Thursday', 'Field goal block · 2 cards', 'Not started']]);
+V['offense-playbook'] = book('offense', 'Our formations, motions and plays, in our own words. The app uses these to read your explanations.', [['Formations', '24 named', 'Roy, Rich, Rock, Lead and more.'], ['Motions & shifts', '9 named', 'Jet, orbit, zip and more.'], ['Run plays', '18 named', '22 Power, 11 Bang and more.'], ['Pass plays', '31 named', '63 Sail and more.']]);
+V['defense-playbook'] = book('defense', 'Our fronts, coverages and calls, in our own words.', [['Fronts', '7 named', 'Over, Under, Bear and more.'], ['Coverages', '8 named', 'Cover 1, 3, 4 and more.'], ['Pressures', '12 named', 'Sam Fire, Chop and more.'], ['Stunts', '6 named', 'Tex, Ex and more.']]);
+V['special-playbook'] = book('special', 'Our units and calls.', [['Punt', '3 calls', 'Spread punt, rugby, safe.'], ['Kickoff', '4 calls', 'Deep, squib, onside left and right.'], ['Returns', '5 calls', 'Middle, left, right and block.'], ['Field goal', '2 calls', 'Field goal and fake.']]);
+V['off-id'] = book('defense', 'How our staff names what an offense does. The app uses these names to read your explanations and label every card.', [['Personnel', '6 named', '10, 11, 12, 20, 21, 22.'], ['Formations', '19 named', 'Trips, Deuce, Empty and more.'], ['Motions', '7 named', 'Jet, orbit, return and more.'], ['Plays', '22 named', 'Inside zone, mesh, sail and more.']], 'Offensive Identification');
+V.help = () => `<div class="label">Help</div><h1>How can we <i>help?</i></h1><p class="lede">Find a quick answer, or send us a note and a real person gets back to you.</p>
+<div class="row" style="gap:48px;align-items:flex-start;margin-top:36px"><section style="flex:1 1 420px"><div class="sect"><h2>Common questions</h2></div>
+${[['How do I make my first card?', 'Open the Schedule, pick the day and period, and tap Upload video. Add your whiteboard video, describe the plays out loud or in writing, and tap Create scout cards. Installs work the same way.'], ['Do I have to set up our names first?', 'No. Generic terms like 3x1, Over and Cover 3 work right away. Fix a card and the app learns your name for it.'], ['Our printer is black and white.', 'Pick Black & white on the print screen. Stunts switch to solid and dashed lines so you can still tell who goes first.'], ['Can I edit cards in PowerPoint?', 'Yes. Every player and line comes out as its own shape. Visio and PDF work too.'], ['How should I film the whiteboard?', 'Say the play number before you draw each play, and keep the whole board in the frame.']].map(([q, a]) => `<details style="border-bottom:1px solid var(--line);padding:6px 0"><summary style="cursor:pointer;font-weight:600;font-size:17px;min-height:44px;display:flex;align-items:center">${q}</summary><p style="color:var(--body);margin:0 0 14px">${a}</p></details>`).join('')}</section>
+<section style="flex:1 1 380px"><div class="sect"><h2>Contact us</h2></div><form data-act="contact" style="display:flex;flex-direction:column;gap:14px;margin-top:16px">
+<div><label for="c-name" style="display:block;font-weight:600;margin-bottom:6px">Name</label><input type="text" id="c-name" value="Nick Sproles"></div>
+<div><label for="c-topic" style="display:block;font-weight:600;margin-bottom:6px">What's it about?</label><select id="c-topic"><option>A card came out wrong</option><option>Setting up our names</option><option>Printing or exporting</option><option>Billing or my account</option><option>Something else</option></select></div>
+<div><label for="c-msg" style="display:block;font-weight:600;margin-bottom:6px">Message</label><textarea id="c-msg" rows="5" placeholder="Tell us what happened. Add the play number if it's about a card."></textarea></div>
+<div><button class="btn" type="submit">Send message</button></div></form></section></div>`;
+
+/* ---------- routing and events ---------- */
+const VIEWS = Object.keys(V);
+const REDIRECT = { 'scout-cards': ['offense', 'scout'], 'defense-scout-cards': ['defense', 'scout'], 'special-scout-cards': ['special', 'scout'],
+  'offense-installs': ['offense', 'install'], 'defense-installs': ['defense', 'install'], 'special-installs': ['special', 'install'] };
+const view = () => { const h = location.hash.slice(1); return VIEWS.includes(h) && !REDIRECT[h] ? h : 'schedule'; };
+function render() {
+  const r = REDIRECT[location.hash.slice(1)];
+  if (r) { S.side = r[0]; S.kind = r[1]; S.week = 'w9'; S.folder = null; S.editWeek = false; location.replace('#schedule'); return; }
+  S.menu = null; renderTop(); $('#app').innerHTML = V[view()]();
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (S.menu && !e.target.closest('.top')) { S.menu = null; renderTop(); }
+  if (!t) { if (e.target.closest('.mega a')) { S.menu = null; } return; }
+  const a = t.dataset.act, d = t.dataset;
+  if (a === 'menu') { S.menu = S.menu === d.m ? null : d.m; renderTop(); return; }
+  if (a === 'pick') { S.sel = d.id; $('#app').innerHTML = V['def-id'](); return; }
+  if (a === 'pkg') { S.pkg = d.k; $('#app').innerHTML = V['def-id'](); return; }
+  if (a === 'resolve') { S.resolved[d.k] = true; $('#conf').innerHTML = conflictHTML(); toast(`Saved: the ${d.w} rule wins when they collide.`); return; }
+  if (a === 'unlearn') { LEARNED.splice(+d.i, 1); $('#learned').innerHTML = learnedHTML(); toast('Deleted. The app stops using it.'); return; }
+  const rs = () => { $('#app').innerHTML = V[view()](); };
+  if (a === 'week') { S.week = d.k; S.folder = null; S.editWeek = false; rs(); return; }
+  if (a === 'day') { S.day = d.d; S.folder = null; S.editWeek = false; rs(); return; }
+  if (a === 'skind') { S.kind = d.k; S.folder = null; S.editWeek = false; rs(); return; }
+  if (a === 'side') { S.side = d.k; S.folder = null; S.editWeek = false; rs(); return; }
+  if (a === 'folder') { S.folder = d.p === '' ? null : +d.p; rs(); return; }
+  if (a === 'editWeek') { S.editWeek = d.v === '1'; rs(); return; }
+  if (a === 'resetWeek') { delete OV[okey()]; S.editWeek = false; rs(); toast('Back to your defaults for this day.'); return; }
+  if (a === 'openCard') { S.idx = +d.i; location.hash = 'review'; return; }
+  if (a === 'mode') { DEF[S.dside].mode = d.v; rs(); return; }
+  if (a === 'dday') { S.dday = d.d; rs(); return; }
+  if (a === 'pmove' || a === 'pdel' || a === 'padd') {
+    const L = listFor(d.ctx), i = +d.i;
+    if (a === 'pmove') { const j = i + +d.d; [L[i], L[j]] = [L[j], L[i]]; }
+    if (a === 'pdel') L.splice(i, 1);
+    if (a === 'padd') L.push(per(L.length ? Math.max(...L.map((p) => +p.per || 0)) + 1 : 1, 'New period'));
+    rs(); return;
+  }
+  if (a === 'ans') { const q = +d.q, o = +d.o; S.answers[q] = o; QS[q].apply(o); $('#app').innerHTML = V.questions(); return; }
+  if (a === 'play') { S.idx = +d.i; $('#app').innerHTML = V.review(); return; }
+  if (a === 'step') { S.idx = (S.idx + +d.d + S.plays.length) % S.plays.length; $('#app').innerHTML = V.review(); return; }
+  if (a === 'spot') { S.plays[S.idx].spot = d.s; $('#app').innerHTML = V.review(); return; }
+  if (a === 'bw') { S.bw = d.v === '1'; $('#app').innerHTML = V.review(); return; }
+  if (a === 'warn') { const p = S.plays[S.idx]; p.w.splice(+d.wi, 1); $('#app').innerHTML = V.review(); toast(d.r === 'ok' ? 'Kept as is. I won’t flag this one again.' : 'Fixed. I’ll do it this way next time.'); return; }
+  if (a === 'ink' || a === 'per') { S[a] = d.v; $('#app').innerHTML = V.export(); return; }
+  if (a === 'lvl') { t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return; }
+  if (a === 'upload') { S.ctx = { kind: d.kind, side: d.side, week: S.week, day: S.day, per: d.per ? +d.per : null }; if (location.hash === '#new-script') rs(); else location.hash = 'new-script'; return; }
+  if (a === 'sedit') { S.schedEdit = d.v === '1'; rs(); if (!S.schedEdit) toast('Schedule saved.'); return; }
+  if (a === 'sadd') { const L = SEASON[2][1], n = L.length ? Math.max(...L.map((w) => +w[0].slice(1) || 0)) + 1 : 1; L.push(['w' + n, 'Week ' + n, 'vs New opponent']); rs(); return; }
+  if (a === 'sdel') { SEASON[+d.g][1].splice(+d.i, 1); rs(); return; }
+  if (a === 'lkind') { S.lkind = d.k; rs(); return; }
+  if (a === 'tkind') { S.tkind = d.k; rs(); return; }
+  if (a === 'tpl') { S.tpl[d.side][S.tkind] = d.id; rs(); toast('Template saved. New ' + (S.tkind === 'scout' ? 'scout cards' : 'installs') + ' use it from now on.'); return; }
+  if (a === 'kind') { S.ctx.kind = d.k; rs(); return; }
+  if (a === 'build') { if (S.ctx.kind === 'install') { toast('Building your install. In the full app it opens for review like scout cards do.'); location.hash = S.ctx.side + '-installs'; } else location.hash = 'questions'; return; }
+  if (a === 'mic') { toast('Voice isn’t available in this preview. Type it instead.'); return; }
+  if (a === 'soon') { toast('This tab works like Positions: pick a name, rename it, set its rule.'); return; }
+  if (a === 'new') { toast('In the full app this opens the same build-and-review flow as offense scout cards.'); return; }
+  if (a === 'download') { toast(`Preview only: the app would download wednesday-scout-cards.${S.fmt} with 24 cards, ${S.ink === 'bw' ? 'black and white' : 'color'}, ${S.per} per page.`); return; }
+  if (a === 'print') { toast('Preview only: the app would send 24 cards to your printer in script order.'); return; }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target, a = t.dataset.act;
+  if (a === 'fmt') { S.fmt = t.value; $('#app').innerHTML = V.export(); return; }
+  if (a === 'files') { [...t.files].forEach((f) => S.files.push({ name: f.name, img: f.type.startsWith('image/'), url: URL.createObjectURL(f) })); $('#app').innerHTML = V['new-script'](); return; }
+  if (a === 'report') { if (t.files.length) { (S.reports[S.week] = S.reports[S.week] || []).push(...[...t.files].map((f) => f.name)); $('#app').innerHTML = V.schedule(); toast('Got it. In the full app GA Draw reads the report and updates this summary.'); } return; }
+  if (a === 'tplup') { if (t.files[0]) toast(`Got ${t.files[0].name}. In the full app GA Draw reads it and adds it to your templates.`); return; }
+  if (a === 'tplfile' || a === 'doc' || a === 'sched' || a === 'script') { if (t.files[0]) toast(`Got ${t.files[0].name}. In the real app it gets read here.`); return; }
+  if (t.dataset.f === 'rule') updatePlayer('rule', t.value);
+});
+document.addEventListener('input', (e) => {
+  const t = e.target, f = t.dataset.f;
+  if (f && f !== 'rule') updatePlayer(f, t.value);
+  if (t.dataset.act === 'libq') { S.q = t.value; $('#libres').innerHTML = libResults(); }
+  if (t.dataset.se) { const [g, i] = t.dataset.se.split('|').map(Number); SEASON[g][1][i][2] = t.value; }
+  if (t.dataset.pf) { const p = listFor(t.dataset.ctx)[+t.dataset.i]; p[t.dataset.pf] = t.dataset.pf === 'per' ? (parseInt(t.value, 10) || 0) : t.value; }
+});
+function updatePlayer(f, v) {
+  const p = P(S.sel); p[f] = v; p.s = 'you';
+  $('#field').innerHTML = fieldHTML(); $('#conf').innerHTML = conflictHTML(); $('#meta').textContent = selMeta();
+}
+document.addEventListener('submit', (e) => {
+  if (e.target.dataset.act === 'contact') { e.preventDefault(); toast('Preview only: in the app this sends your message to the help team.'); return; }
+  if (e.target.dataset.act !== 'fix') return; e.preventDefault();
+  const v = $('#fix').value.trim(); if (!v) return;
+  const p = S.plays[S.idx]; (p.fixes = p.fixes || []).push(v); $('#app').innerHTML = V.review();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.menu) { S.menu = null; renderTop(); } });
+render();
+}
+</script>
+</body>
+</html>

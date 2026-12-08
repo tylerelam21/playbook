@@ -25,6 +25,14 @@ describe('parseCommand', () => {
     expect(next.players.filter((p) => p.side === 'D' && p.label === 'C').map((p) => p.y)).toEqual([7, 7]);
   });
 
+  it('reads press as a one-yard depth', () => {
+    for (const t of ['corners press', 'corners in press', 'both corners pressed']) {
+      const { next, problems } = run(t);
+      expect(problems).toEqual([]);
+      expect(next.players.filter((p) => p.side === 'D' && p.label === 'C').map((p) => p.y)).toEqual([1, 1]);
+    }
+  });
+
   it('handles "and a half" and leading verbs', () => {
     const { next } = run('move the mike to four and a half');
     expect(get(next, 'M').y).toBe(4.5);

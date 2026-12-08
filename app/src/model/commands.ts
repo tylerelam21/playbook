@@ -223,6 +223,9 @@ function clauseOps(raw: string, ctx: Ctx, original: string): { ops: Op[]; action
     const v = (m[1] ?? m[2])[0].toUpperCase();
     return { ops: [{ t: 'hash', value: (v === 'C' ? 'M' : v) as Hash }], actions, ok: true };
   }
+  if ((m = c.match(/^(?:the )?hash (?:is |on (?:the )?)?(left|right) middle$|^(left|right) middle$/))) {
+    return { ops: [{ t: 'hash', value: ((m[1] ?? m[2]) === 'left' ? 'LM' : 'RM') as Hash }], actions, ok: true };
+  }
   if ((m = orig.match(/^coaching points?[:\s]+(.+)$/i))) return { ops: [{ t: 'cue', text: m[1].trim() }], actions, ok: true };
 
   // App actions.
@@ -261,7 +264,7 @@ function clauseOps(raw: string, ctx: Ctx, original: string): { ops: Op[]; action
 
   // Player moves and paths: "<who> <verb …>", or "<verb …>" reusing the last who.
   const s = c.replace(FILLER, '');
-  const verbs = String.raw`(?:at|to|back|up|deeper|shallower|closer|out|wider|in|inside|tighter|over|left|right|rush|rushes|blitz|blitzes|slant|slants|stunt|stunts|fit|fits|fill|fills|run|runs|drop|drops|bail|bails|carry|carries|sink|sinks|plays|read|clear|no|is|are|${NUM}|[abcd] ?gap)\b`;
+  const verbs = String.raw`(?:at|to|back|up|deeper|shallower|closer|out|wider|in|inside|tighter|over|left|right|rush|rushes|blitz|blitzes|slant|slants|stunt|stunts|fit|fits|fill|fills|run|runs|drop|drops|bail|bails|press|pressed|pressing|roll|rolled|walk|carry|carries|sink|sinks|plays|read|clear|no|is|are|${NUM}|[abcd] ?gap)\b`;
   // Try each place a verb could start; the words before it must name players.
   let who: Who | null = null;
   let rest = '';
@@ -297,7 +300,8 @@ function clauseOps(raw: string, ctx: Ctx, original: string): { ops: Op[]; action
   ctx.lastWho = who;
   rest = rest.replace(/^(is|are|should|will|goes|go)\s+/, '');
 
-  if ((m = rest.match(new RegExp(`^(?:at |to )?${NUM}(?: deep| off(?: the ball)?| depth)?$`)))) ops.push({ t: 'depth', who, yd: Number(m[1]) });
+  if (/^(?:(?:in |to |at |up in |up to |walk up to )?press|pressed|pressing|roll(?:ed)? up|in your face)$/.test(rest)) ops.push({ t: 'depth', who, yd: 1 });
+  else if ((m = rest.match(new RegExp(`^(?:at |to )?${NUM}(?: deep| off(?: the ball)?| depth)?$`)))) ops.push({ t: 'depth', who, yd: Number(m[1]) });
   else if ((m = rest.match(new RegExp(`^(?:back|deeper|bail)(?: by)? ${NUM}$`)))) ops.push({ t: 'depthBy', who, yd: Number(m[1]) });
   else if ((m = rest.match(new RegExp(`^${NUM} (?:back|deeper)$`)))) ops.push({ t: 'depthBy', who, yd: Number(m[1]) });
   else if ((m = rest.match(new RegExp(`^(?:up|closer|shallower|down)(?: by)? ${NUM}$`)))) ops.push({ t: 'depthBy', who, yd: -Number(m[1]) });
@@ -386,7 +390,7 @@ function zoneSpot(zone: Zone, sign: number) {
   }
 }
 
-function moveWithPaths(card: Draft<Card>, p: Draft<Player>, dx: number, dy: number) {
+export function moveWithPaths(card: Draft<Card>, p: Draft<Player>, dx: number, dy: number) {
   p.x += dx;
   p.y += dy;
   for (const pa of card.paths) if (pa.ownerId === p.id) pa.points = pa.points.map((q) => ({ x: q.x + dx, y: q.y + dy }));

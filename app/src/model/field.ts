@@ -23,10 +23,12 @@ export interface Layout {
   bottom: number; // yards of defensive depth shown
 }
 
-export const SCOUT_LAYOUT: Layout = { field: { x: 40, y: 150, w: 1020, h: 662 }, top: -7, bottom: 12 };
+export const SCOUT_LAYOUT: Layout = { field: { x: 29, y: 129, w: 1042, h: 596 }, top: -7, bottom: 12 };
 // Install cards give up some depth for a teaching panel under the field.
-export const INSTALL_LAYOUT: Layout = { field: { x: 40, y: 150, w: 1020, h: 452 }, top: -7, bottom: 12 };
-export const TEACHING_PANEL: Rect = { x: 40, y: 618, w: 1020, h: 194 };
+export const INSTALL_LAYOUT: Layout = { field: { x: 29, y: 129, w: 1042, h: 470 }, top: -7, bottom: 12 };
+export const TEACHING_PANEL: Rect = { x: 29, y: 612, w: 1042, h: 204 };
+// Scout cards print up to four coaching points under the field.
+export const CUE_STRIP: Rect = { x: 29, y: 738, w: 1042, h: 78 };
 
 export const FIELD = SCOUT_LAYOUT.field;
 
@@ -53,7 +55,7 @@ export function hashOffset(ruleset: Ruleset) {
 // Defense view: the offense's left hash appears on the right of the card.
 export function ballOffset(hash: Hash, ruleset: Ruleset) {
   const h = HASH_OFFSET[ruleset];
-  return hash === 'L' ? h : hash === 'R' ? -h : 0;
+  return { L: h, LM: h / 2, M: 0, RM: -h / 2, R: -h }[hash];
 }
 
 export interface Frame {

@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import { produce, type Draft } from 'immer';
-import type { Card, Ink, Look, PathPurpose, Side, ThemeId, Workspace, Ruleset, PlayPath } from './model/types';
+import type { Card, Day, Ink, Look, PathPurpose, Side, ThemeId, Unit, Workspace, Ruleset, PlayPath } from './model/types';
+import { defaultRoster, type Position } from './model/team';
+import { defaultPractice, defaultSeason, overrideKey, type Period, type SeasonGroup, type UnitDefaults } from './model/season';
+import { seedCards } from './model/seed';
 import { applyVersionTo, latest, versionFromCard } from './model/looks';
-import { blankCard, id, seedPacket } from './model/samples';
+import { blankCard, id } from './model/samples';
 
 export type Tool = 'select' | 'path' | 'offense' | 'defense' | 'note';
 
@@ -46,8 +49,49 @@ interface Layer {
   locked: boolean;
 }
 
+export interface Team {
+  staff: string; // "Grady Football"
+  coach: string; // for the avatar
+  level: 'hs' | 'college';
+  setUp: boolean; // finished the first-login steps
+}
+
+// Something the app learned from a coach's answer or fix, which they can delete.
+export interface Learned {
+  id: string;
+  text: string;
+  from: string;
+  lookId?: string; // an alias this added to a saved look
+  alias?: string;
+}
+
+export interface Nav {
+  week: string;
+  unit: Unit;
+  day: Day;
+  kind: 'scout' | 'install';
+  folder: number | null; // open period folder (0 = whole day)
+}
+
 export interface State {
   workspace: Workspace;
+  team: Team;
+  roster: Position[];
+  resolved: Record<string, string>; // rule collisions: pair key -> winning position id
+  learned: Learned[];
+  season: SeasonGroup[];
+  currentWeek: string;
+  practice: Record<Unit, UnitDefaults>;
+  overrides: Record<string, Period[]>;
+  nav: Nav;
+  setTeam: (patch: Partial<Team>) => void;
+  setNav: (patch: Partial<Nav>) => void;
+  updatePosition: (id: string, patch: Partial<Position>) => void;
+  resolveRule: (key: string, winnerId: string) => void;
+  addLearned: (l: Omit<Learned, 'id'>) => void;
+  removeLearned: (id: string) => void;
+  setSeason: (season: SeasonGroup[]) => void;
+  setPeriods: (week: string, unit: Unit, day: Day, periods: Period[] | null) => void;
   cards: Card[];
   looks: Look[];
   activeId: string;
@@ -61,6 +105,11 @@ export interface State {
   savedAt: number;
   zoom: number;
   modal: Modal;
+  // A proposed (not yet applied) version of the active card, shown on the canvas.
+  ghost: Card | null;
+  setGhost: (c: Card | null) => void;
+  cmdHeight: number; // space the command panel takes at the bottom of the canvas
+  setCmdHeight: (h: number) => void;
   sideTab: 'cards' | 'looks';
   // Narrow screens only: the inspector is a slide-over panel instead of a column.
   inspectorOpen: boolean;
@@ -107,25 +156,44 @@ export interface State {
   toast: (text: string, tone?: Toast['tone']) => void;
 }
 
-const STORAGE_KEY = 'playbook.v1';
+const STORAGE_KEY = 'gadraw.v1';
+const PERSIST = ['workspace', 'cards', 'looks', 'activeId', 'team', 'roster', 'resolved', 'learned', 'season', 'currentWeek', 'practice', 'overrides', 'nav'] as const;
+type Persisted = Pick<State, (typeof PERSIST)[number]>;
 
-function load(): Pick<State, 'workspace' | 'cards' | 'looks' | 'activeId'> {
+function fresh(): Persisted {
+  const roster = defaultRoster();
+  const cards = seedCards(roster);
+  return {
+    workspace: { packetName: 'Week 9 vs Falcons', ruleset: 'college', orientation: 'defense-view', theme: 'print' },
+    cards,
+    looks: [],
+    activeId: cards[6].id,
+    team: { staff: '', coach: 'Coach', level: 'college', setUp: false },
+    roster,
+    resolved: {},
+    learned: [
+      { id: id(), text: '“Chop” means Sam and Mike A-gap pressure.', from: 'From your Play 6 fix.' },
+      { id: id(), text: '“Star” is the nickel.', from: 'From your Play 11 fix.' },
+    ],
+    season: defaultSeason(),
+    currentWeek: 'w9',
+    practice: defaultPractice(),
+    overrides: {},
+    nav: { week: 'w9', unit: 'offense', day: 'Wed', kind: 'scout', folder: null },
+  };
+}
+
+function load(): Persisted {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const data = JSON.parse(raw);
-      if (Array.isArray(data.cards) && data.cards.length) return { looks: [], ...data };
+      if (Array.isArray(data.cards) && data.roster) return { ...fresh(), ...data };
     }
   } catch {
-    /* fall through to a fresh sample packet */
+    /* fall through to the sample season */
   }
-  const cards = seedPacket();
-  return {
-    workspace: { packetName: 'Wednesday scout · sample', ruleset: 'college', orientation: 'defense-view', theme: 'print' },
-    cards,
-    looks: [],
-    activeId: cards[0].id,
-  };
+  return fresh();
 }
 
 const initial = load();
@@ -170,6 +238,10 @@ export const useStore = create<State>((set, get) => {
     savedAt: Date.now(),
     zoom: 1,
     modal: null,
+    ghost: null,
+    setGhost: (ghost) => set({ ghost }),
+    cmdHeight: 0,
+    setCmdHeight: (cmdHeight) => set({ cmdHeight }),
     sideTab: 'cards',
     inspectorOpen: false,
     setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
@@ -257,8 +329,19 @@ export const useStore = create<State>((set, get) => {
     addCard: (afterId, card) => {
       const { cards } = get();
       const idx = afterId ? cards.findIndex((c) => c.id === afterId) : cards.length - 1;
-      const nums = cards.map((c) => parseInt(c.playNo, 10)).filter((n) => !Number.isNaN(n));
-      const fresh = card ?? blankCard(String((nums.length ? Math.max(...nums) : 0) + 1));
+      const { nav } = get();
+      // New cards go where the coach is looking: this week, unit, day and period.
+      const sameDay = cards.filter((c) => c.weekId === nav.week && c.side === nav.unit && c.day === nav.day);
+      const nums = sameDay.map((c) => parseInt(c.playNo, 10)).filter((n) => !Number.isNaN(n));
+      const fresh = card ?? {
+        ...blankCard(String((nums.length ? Math.max(...nums) : 0) + 1)),
+        weekId: nav.week,
+        side: nav.unit,
+        day: nav.day,
+        period: nav.folder ? String(nav.folder) : get().cards.find((c) => c.id === afterId)?.period ?? '',
+        mode: nav.kind === 'install' ? ('install' as const) : undefined,
+        teaching: nav.kind === 'install' ? { assignments: [], cues: '' } : undefined,
+      };
       const next = [...cards.slice(0, idx + 1), fresh, ...cards.slice(idx + 1)];
       set((s) => ({ cards: next, activeId: fresh.id, selection: [], past: [...s.past, snap()], future: [] }));
     },
@@ -404,6 +487,51 @@ export const useStore = create<State>((set, get) => {
       get().toast(`Restored v${v} as v${restored.v}. Cards aren’t changed until you update them.`, 'good');
     },
 
+    setTeam: (patch) => set((st) => ({ team: { ...st.team, ...patch }, workspace: patch.level ? { ...st.workspace, ruleset: patch.level } : st.workspace })),
+    setNav: (patch) => set((st) => ({ nav: { ...st.nav, ...patch } })),
+    updatePosition: (pid, patch) => {
+      const before = get().roster.find((p) => p.id === pid);
+      if (!before) return;
+      set((st) => ({ roster: st.roster.map((p) => (p.id === pid ? { ...p, ...patch, source: 'you' } : p)), past: [...st.past, snap()].slice(-HISTORY_LIMIT), future: [] }));
+      // A new letter prints on every card that uses the position, except Ready
+      // cards, which keep what was approved.
+      if (patch.letter !== undefined && patch.letter !== before.letter) {
+        let ready = 0;
+        const cards = produce(get().cards, (draft) => {
+          for (const c of draft) {
+            const hit = c.players.filter((p) => p.role === pid);
+            if (!hit.length) continue;
+            if (c.status === 'ready') {
+              ready++;
+              continue;
+            }
+            for (const p of hit) p.label = patch.letter!;
+          }
+        });
+        set({ cards });
+        if (ready) get().toast(`${ready} Ready card${ready > 1 ? 's keep' : ' keeps'} the old letter until you reopen ${ready > 1 ? 'them' : 'it'}.`, 'info');
+      }
+    },
+    resolveRule: (key, winnerId) => set((st) => ({ resolved: { ...st.resolved, [key]: winnerId }, past: [...st.past, snap()].slice(-HISTORY_LIMIT), future: [] })),
+    addLearned: (l) => set((st) => ({ learned: [...st.learned, { ...l, id: id() }] })),
+    removeLearned: (lid) => {
+      const l = get().learned.find((x) => x.id === lid);
+      if (l?.lookId && l.alias) {
+        const look = get().looks.find((x) => x.id === l.lookId);
+        if (look) get().updateLook(look.id, { aliases: look.aliases.filter((a) => a !== l.alias) });
+      }
+      set((st) => ({ learned: st.learned.filter((x) => x.id !== lid) }));
+    },
+    setSeason: (season) => set({ season }),
+    setPeriods: (week, unit, day, periods) =>
+      set((st) => {
+        const overrides = { ...st.overrides };
+        const k = overrideKey(week, unit, day);
+        if (periods) overrides[k] = periods;
+        else delete overrides[k];
+        return { overrides };
+      }),
+
     toast: (text, tone = 'info') => {
       const t = { id: id(), text, tone };
       set((s) => ({ toasts: [...s.toasts.slice(-3), t] }));
@@ -415,12 +543,13 @@ export const useStore = create<State>((set, get) => {
 // Autosave (debounced) to this browser.
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 useStore.subscribe((s, prev) => {
-  if (s.cards === prev.cards && s.looks === prev.looks && s.workspace === prev.workspace && s.activeId === prev.activeId) return;
+  if (PERSIST.every((k) => s[k] === prev[k])) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const { workspace, cards, looks, activeId } = useStore.getState();
+    const st = useStore.getState();
+    const data = Object.fromEntries(PERSIST.map((k) => [k, st[k]]));
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ workspace, cards, looks, activeId }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       useStore.setState({ savedAt: Date.now() });
     } catch {
       /* storage unavailable (private mode, sandboxed frame) — keep working in memory */

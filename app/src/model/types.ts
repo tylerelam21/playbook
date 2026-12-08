@@ -25,6 +25,7 @@ export interface Player {
   x: number;
   y: number;
   ink?: Ink; // optional emphasis; color never carries meaning on its own
+  role?: string; // Defensive Identification position id (keeps the letter in sync)
   read?: number; // read order (1st, 2nd…) shown as a numbered badge
 }
 
@@ -64,7 +65,10 @@ export interface Note {
   anchorId: string | null; // moves with this player when set
 }
 
-export type Hash = 'L' | 'M' | 'R';
+// Ball spot, from the offense's point of view: left hash, left middle, middle,
+// right middle, right hash.
+export type Hash = 'L' | 'LM' | 'M' | 'RM' | 'R';
+export const HASHES: Hash[] = ['L', 'LM', 'M', 'RM', 'R'];
 export type CardStatus = 'draft' | 'review' | 'ready';
 
 export interface Card {
@@ -84,7 +88,18 @@ export interface Card {
   looks?: Partial<Record<Side, LookRef>>;
   mode?: CardMode; // default 'scout'
   teaching?: Teaching; // install cards
+  // Where the card lives on the schedule.
+  weekId?: string;
+  side?: Unit;
+  day?: Day;
+  // What the coach said or typed that produced this card, and anything the
+  // app wants a coach to double-check before printing.
+  source?: string;
+  checks?: string[];
 }
+
+export type Unit = 'offense' | 'defense' | 'special';
+export type Day = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri';
 
 export type CardMode = 'scout' | 'install';
 
