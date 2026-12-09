@@ -38,11 +38,17 @@ export default function App() {
       useStore.getState().setNav({ unit: r[0], kind: r[1], folder: null });
       location.replace('#schedule');
     }
-    window.scrollTo(0, 0);
   }, [route]);
 
   // First login: the welcome steps until the staff finishes them.
   const view = !setUp ? 'welcome' : route;
+
+  // Every new screen starts at the top. Keyed on the view, not the route:
+  // finishing the welcome steps swaps the screen while the route stays
+  // 'schedule', and would otherwise keep the welcome page's scroll.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
   let body: React.ReactNode;
   switch (view) {
     case 'welcome':
